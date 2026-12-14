@@ -1,0 +1,30 @@
+name: cdtp_eval
+description: YTÜ ÇDTP Grup 83 – Modül D mobil değerlendirme uygulaması.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.22.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Sürümleri ilk "flutter pub get" sonrası pubspec.lock sabitler.
+  # README > "Paket sürümleri" bölümüne bakın.
+  flutter_blue_plus: ^1.35.0
+  camera: ^0.11.0
+  opencv_dart: ^1.4.0
+  crypto: ^3.0.6
+  path_provider: ^2.1.5
+  permission_handler: ^11.3.1
+  wakelock_plus: ^1.2.8
+  share_plus: ^10.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

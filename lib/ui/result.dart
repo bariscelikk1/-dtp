@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+
+import '../core/geo/hom.dart';
+import 'kit.dart';
+
+/// Sonuç ekranı. Hükmü değiştiren hiçbir öğe yoktur (yalnızca gösterim).
+class Result extends StatelessWidget {
+  final Map<String, dynamic> res;
+  const Result({super.key, required this.res});
+
+  @override
+  Widget build(BuildContext context) {
+    final pass = res['verdict'] == 'gecti';
+    final crit = (res['crit'] as List? ?? []).cast<Map>();
+    final m = (res['metrics'] as Map?) ?? {};
+    final sim = res['sim'] == true;
+    final files = (res['files'] as Map?) ?? {};
+    String sha(String k) => (files[k] as String?)?.substring(0, 12) ?? '—';
+    P? p(dynamic j) => j == null ? null : P.fromJson(j as Map);
+    final dur = (res['dur_s'] as num?)?.toDouble() ?? 0;
+    return Scaffold(
+      appBar: AppBar(title: Text('Sonuç · ${res['task_ad'] ?? ''}')),
+      body: Column(children: [
+        if (sim) const Sim(),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            Center(child: Verdict(pass)),
+            const SizedBox(height: 8),
+            Center(child: Text(res['why']?.toString() ?? '', textAlign: TextAlign.center)),
+            const SizedBox(height: 16),
+            Wrap(spacing: 24, runSpacing: 12, children: [
+              Big('Süre', dur.toStringAsFixed(1).replaceAll('.', ','), unit: 's'),
+              Big('Net mesafe', ((m['net_cm'] as num?) ?? 0).toStringAsFixed(1).replaceAll('.', ','), unit: 'cm'),
+              Big('Yol', ((m['yol_cm'] as num?) ?? 0).toStringAsFixed(1).replaceAll('.', ','), unit: 'cm'),
+              Big('Bitiş', {'manual': 'Elle', 'auto': 'Otomatik', 'timeout': 'Süre doldu'}[res['end']] ?? '${res['end']}', size: 22),
+            ]),
+            const SizedBox(height: 16),
+            Text('Ölçütler', style: Theme.of(context).textTheme.titleMedium),
+            for (final c in crit)
+              ListTile(
+                leading: Icon(c['ok'] == true ? Icons.check_circle : Icons.cancel,
+                    color: c['ok'] == true ? okC : badC),
+                title: Text('${c['ad']}'),
+                subtitle: Text('Ölçülen: ${c['deger']} · Eşik: ${c['esik']}'
+                    '${(c['not'] ?? '').toString().isNotEmpty ? '\n${c['not']}' : ''}'),
+              ),
+            const ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('Kutu durumu'),
+              subtitle: Text('Otomatik doğrulanmadı (jüri gözlemi).'),
+            ),
+            if (p(m['baslangic']) != null && p(m['son']) != null) ...[
+              const SizedBox(height: 8),
+              Text('İz', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              MapView(
+                w: ((res['calib']?['floor']?['w']) as num?)?.toDouble() ?? 200,
+                d: ((res['calib']?['floor']?['d']) as num?)?.toDouble() ?? 150,
+                trail: [p(m['baslangic'])!, p(m['son'])!],
+                pos: p(m['son']),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Text('Kayıt', style: Theme.of(context).textTheme.titleMedium),
+            Text('Kimlik: ${res['id']}\n'
+                'log.csv SHA-256: ${sha('log.csv')}…\n'
+                'video.mp4 SHA-256: ${sha('video.mp4')}…\n'
+                'Eşik özeti (cfg_hash): ${(res['cfg_hash'] as String?)?.substring(0, 12) ?? '—'}…\n'
+                'Kayıt mühürlendi; sonradan değiştirilirse "Kayıtları Doğrula" yakalar.'),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Tamam')),
+          ]),
+        ),
+      ]),
+    );
+  }
+}

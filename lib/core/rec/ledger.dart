@@ -1,0 +1,81 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+
+import '../cfg.dart';
+
+/// Dosyanın SHA-256 özeti (akışlı; büyük videoda belleği şişirmez).
+Future<String> fileSha(File f) async =>
+    (await sha256.bind(f.openRead()).first).toString();
+
+String strSha(String s) => sha256.convert(utf8.encode(s)).toString();
+
+/// SHA-256 karma zinciri. Her girdi bir öncekinin hash'ini içerir;
+/// tek bayt değişse bile "Kayıtları Doğrula" bozulmayı yakalar.
+/// Not: değişikliği tespit eder (tamper-evident); mutlak güvenlik değildir.
+class Ledger {
+  final File file;
+  Ledger(this.file);
+
+  static const zero =
+      '0000000000000000000000000000000000000000000000000000000000000000';
+
+  Future<List<Map<String, dynamic>>> read() async {
+    if (!await file.exists()) return [];
+    final out = <Map<String, dynamic>>[];
+    for (final l in await file.readAsLines()) {
+      if (l.trim().isEmpty) continue;
+      out.add(jsonDecode(l) as Map<String, dynamic>);
+    }
+    return out;
+  }
+
+  static String hashOf(Map<String, dynamic> e) {
+    final body = Map<String, dynamic>.from(e)..remove('hash');
+    return strSha('${e['prev']}${canon(body)}');
+  }
+
+  /// Zincire yeni girdi ekler. [kind]: test / note / cfg.
+  Future<Map<String, dynamic>> add(String kind, String id,
+      Map<String, String> files, {String? res, String? text}) async {
+    final all = await read();
+    final prev = all.isEmpty ? zero : all.last['hash'] as String;
+    final e = <String, dynamic>{
+      'n': all.length,
+      'ts': DateTime.now().toUtc().toIso8601String(),
+      'kind': kind,
+      'id': id,
+      'files': files,
+      if (res != null) 'res_sha': res,
+      if (text != null) 'text': text,
+      'prev': prev,
+    };
+    e['hash'] = hashOf(e);
+    await file.writeAsString('${jsonEncode(e)}\n', mode: FileMode.append, flush: true);
+    return e;
+  }
+
+  /// Zinciri ve (verilirse) kayıt dosyalarını doğrular.
+  /// Dönüş: null = sağlam; aksi halde bozuk halkanın açıklaması.
+  Future<String?> verify({Directory? recs}) async {
+    final all = await read();
+    var prev = zero;
+    for (final e in all) {
+      if (e['prev'] != prev) return 'Halka ${e['n']}: önceki hash uyuşmuyor';
+      if (hashOf(e) != e['hash']) return 'Halka ${e['n']}: içerik değişmiş';
+      prev = e['hash'] as String;
+      if (recs != null && e['kind'] == 'test') {
+        final files = (e['files'] as Map).cast<String, String>();
+        for (final kv in files.entries) {
+          final f = File('${recs.path}/${e['id']}/${kv.key}');
+          if (!await f.exists()) return 'Kayıt ${e['id']}: ${kv.key} yok';
+          if (await fileSha(f) != kv.value) {
+            return 'Kayıt ${e['id']}: ${kv.key} değiştirilmiş';
+          }
+        }
+      }
+    }
+    return null;
+  }
+}
