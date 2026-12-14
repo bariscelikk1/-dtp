@@ -100,6 +100,13 @@ class Recs {
     return Ledger(File('${d.path}/ledger.jsonl'));
   }
 
+  static Future<RecRead?> byId(String id) async {
+    for (final r in await all()) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
   static Future<List<RecRead>> all() async {
     final r = await root();
     final out = <RecRead>[];

@@ -5,6 +5,7 @@ import '../main.dart';
 import 'conn.dart';
 import 'hist.dart';
 import 'kit.dart';
+import 'o5page.dart';
 import 'settings.dart';
 import 'setup.dart';
 import 'tasks.dart';
@@ -63,6 +64,8 @@ class Home extends StatelessWidget {
                     'Telefon sabitleme, zemin işaretçileri, ölçek, şarj konumu', const Setup()),
                 _btn(context, Icons.history, 'Geçmiş Testler',
                     'Mühürlü kayıtlar ve sonuçlar', const Hist()),
+                _btn(context, Icons.looks_4, 'Ö5 Oturumları',
+                    'Bütünleşik görevin 4 bağımsız denemesi ve özet', const O5Page()),
               ]),
             ),
           ]),

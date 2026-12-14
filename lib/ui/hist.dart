@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/rec/pdf.dart';
 import '../core/rec/rec.dart';
 import 'kit.dart';
 import 'result.dart';
@@ -41,7 +42,8 @@ class _HistState extends State<Hist> {
                   icon: const Icon(Icons.ios_share),
                   tooltip: 'Paylaş',
                   onPressed: () async {
-                    final files = [r.json, r.log, r.video];
+                    final pdf = await makePdf(r);
+                    final files = [pdf, r.json, r.log, r.video];
                     final ex = <XFile>[];
                     for (final f in files) {
                       if (await f.exists()) ex.add(XFile(f.path));

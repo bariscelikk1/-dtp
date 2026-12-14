@@ -7,6 +7,7 @@ import '../core/ble/tel.dart';
 import '../core/geo/trk.dart';
 import '../core/judge/judge.dart';
 import '../main.dart';
+import 'jury.dart';
 import 'kit.dart';
 import 'result.dart';
 import 'setup.dart';
@@ -56,6 +57,16 @@ class _TasksState extends State<Tasks> {
               ),
               const SizedBox(height: 12),
             ],
+            if (sel == Task.but)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ö5 oturumuna say (4 bağımsız deneme)'),
+                subtitle: Text(st.o5 == null || st.o5!.full
+                    ? 'Başlatınca yeni oturum açılır'
+                    : 'Açık oturum: ${st.o5!.ids.length}/4 deneme'),
+                value: st.useO5,
+                onChanged: (v) => setState(() => st.useO5 = v),
+              ),
             Text('Ön koşullar', style: Theme.of(context).textTheme.titleMedium),
             for (final c in st.checks(sel!))
               ListTile(
@@ -104,7 +115,8 @@ class _LiveState extends State<Live> {
   }
 
   void _watch() {
-    if (started && st.run == null && st.lastRes != null && mounted) {
+    if (started && st.run == null && st.lastRes != null && mounted &&
+        (ModalRoute.of(context)?.isCurrent ?? false)) {
       started = false;
       Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => Result(res: st.lastRes!)));
@@ -186,7 +198,17 @@ class _LiveState extends State<Live> {
           zoneAng: st.cfg.zoneAng,
         );
         return Scaffold(
-          appBar: AppBar(title: Text('${taskTr[widget.task]} · Modül ${taskMod[widget.task]}')),
+          appBar: AppBar(
+            title: Text('${taskTr[widget.task]} · Modül ${taskMod[widget.task]}'),
+            actions: [
+              IconButton(
+                tooltip: 'Sunum / jüri modu',
+                icon: const Icon(Icons.slideshow),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => Jury(task: widget.task, want: widget.want))),
+              ),
+            ],
+          ),
           body: Column(children: [
             if (st.hub.sim || st.camSim) const Sim(),
             Expanded(

@@ -22,15 +22,16 @@ Geometri matematiği (homografi, ölçek düzeltmesi, açı, ters yerleşim kont
 ### Doğrulanması gereken riskli noktalar
 - `opencv_dart` API'si (`ArucoDetector.create`, `detectMarkers` dönüş tipi, `Mat.fromList`) — sürüme göre isimler farklı olabilir.
 - `camera` paketinde kayıt sırasında `onAvailable` kare akışı (Android/iOS).
-- `flutter_blue_plus` sürümüne göre `connect()` parametreleri.
+- `flutter_blue_plus` 1.x'te tutuldu (2.x `connect()` için lisans parametresi istiyor).
+- Doğrulandı (dokümantasyondan): `ArucoDetector.detectMarkers` → `(VecVecPoint2f, VecI32, VecVecPoint2f)`, `ArucoDictionary.predefined(PredefinedDictionaryType.DICT_4X4_50)`, `camera` `startVideoRecording(onAvailable:)` kayıt sırasında kare akışı.
 - Kamera önizleme en-boy oranı / yönü.
 
 ### P1 — yapılacak
-- [ ] PDF rapor (Türkçe karakterli gömülü font) — `pdf` paketi
-- [ ] Ö5 oturumu (4 deneme, özet tablo)
-- [ ] Jüri/sunum modu (tam ekran, büyük rakamlar)
-- [ ] Rapor detayında video oynatıcı ve grafikler
-- [ ] Jüri notu (zincire ek girdi)
+- [x] PDF rapor (DejaVu Sans gömülü, iz haritası + eğim grafiği + hash bilgisi) — `lib/core/rec/pdf.dart`
+- [x] Ö5 oturumu (başlatılan her deneme kalıcı, 4/4, özet tablo + PDF) — `lib/core/o5.dart`, `lib/ui/o5page.dart`
+- [x] Jüri/sunum modu (tam ekran, yatay, büyük rakamlar; çıkış: uzun bas) — `lib/ui/jury.dart`
+- [x] Jüri notu (zincire `note` girdisi, hüküm değişmez)
+- [ ] Rapor detayında video oynatıcı
 
 ### P2
 - [ ] Yedek mod: zemin işaretçisiz (solvePnP)

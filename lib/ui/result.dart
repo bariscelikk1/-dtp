@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../core/rec/pdf.dart';
+import '../core/rec/rec.dart';
 
 import '../core/geo/hom.dart';
 import 'kit.dart';
@@ -68,10 +72,55 @@ class Result extends StatelessWidget {
                 'Eşik özeti (cfg_hash): ${(res['cfg_hash'] as String?)?.substring(0, 12) ?? '—'}…\n'
                 'Kayıt mühürlendi; sonradan değiştirilirse "Kayıtları Doğrula" yakalar.'),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Tamam')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.icon(
+                icon: const Icon(Icons.picture_as_pdf),
+                label: const Text('PDF rapor'),
+                onPressed: () async {
+                  final r = await Recs.byId('${res['id']}');
+                  if (r == null) return;
+                  final f = await makePdf(r);
+                  await Share.shareXFiles([XFile(f.path)], subject: 'ÇDTP test raporu ${r.id}');
+                },
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.edit_note),
+                label: const Text('Jüri notu ekle'),
+                onPressed: () => _note(context),
+              ),
+              FilledButton.tonal(onPressed: () => Navigator.pop(context), child: const Text('Tamam')),
+            ]),
           ]),
         ),
       ]),
     );
+  }
+
+  /// Jüri notu / kronometre değeri: zincire ek girdi olarak eklenir,
+  /// hükmü ve orijinal kaydı değiştirmez.
+  Future<void> _note(BuildContext context) async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Jüri notu'),
+        content: TextField(
+          controller: c,
+          maxLines: 3,
+          decoration: const InputDecoration(
+              hintText: 'Ör. Kronometre: 31,2 s. Not hükmü değiştirmez.'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Ekle')),
+        ],
+      ),
+    );
+    if (ok != true || c.text.trim().isEmpty) return;
+    await (await Recs.ledger()).add('note', '${res['id']}', {}, text: c.text.trim());
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Not zincire eklendi (hüküm değişmedi).')));
+    }
   }
 }

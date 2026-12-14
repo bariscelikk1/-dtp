@@ -15,6 +15,7 @@ import 'clock.dart';
 import 'geo/hom.dart';
 import 'geo/trk.dart';
 import 'judge/judge.dart';
+import 'o5.dart';
 import 'rec/rec.dart';
 
 /// Uygulamanın tek durum nesnesi: telemetri, kamera, kurulum, test.
@@ -45,6 +46,8 @@ class St extends ChangeNotifier {
   Run? run;
   Map<String, dynamic>? lastRes;
   final trail = <P>[]; // canlı iz (cm)
+  O5? o5; // açık Ö5 oturumu (yalnız Bütünleşik Görev)
+  bool useO5 = false;
 
   Future<void> init() async {
     cfg = await Cfg.load();
@@ -263,6 +266,11 @@ class St extends ChangeNotifier {
     final snap = cfg.snap(); // eşikler bu anda kilitlenir
     final id = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
     final w = await RecWrite.open(id);
+    if (t == Task.but && useO5) {
+      if (o5 == null || o5!.full) o5 = await O5Store.open();
+      await O5Store.add(o5!.sid, id);
+      o5!.ids.add(id);
+    }
     trk = Trk(snap);
     trail.clear();
     if (hub.last != null) trk.tel(hub.last!);
@@ -409,6 +417,7 @@ class Run {
       'calib': {'floor': st.floor?.toJson(), 'dock': st.dock?.toJson()},
       'device': {'os': Platform.operatingSystem, 'osv': Platform.operatingSystemVersion},
       'app': '0.1.0',
+      if (task == Task.but && st.useO5 && st.o5 != null) 'o5': {'sid': st.o5!.sid, 'no': st.o5!.ids.indexOf(w.id) + 1},
     };
     await w.seal(res, videoPath: video);
     st.lastRes = res;
