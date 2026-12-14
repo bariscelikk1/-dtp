@@ -49,6 +49,9 @@ class St extends ChangeNotifier {
   O5? o5; // açık Ö5 oturumu (yalnız Bütünleşik Görev)
   bool useO5 = false;
 
+  /// Dışarıdan (ör. [Run]) dinleyicileri uyarmak için; notifyListeners korumalı.
+  void poke() => notifyListeners();
+
   Future<void> init() async {
     cfg = await Cfg.load();
     hub.gapS = cfg.gapS;
@@ -107,7 +110,7 @@ class St extends ChangeNotifier {
     final f = floor;
     if (f != null) {
       // telefon kımıldadı mı? (yerdeki işaretçiler beklenen yerde mi)
-      final exp = {1: P(0, 0), 2: P(f.w, 0), 3: P(0, f.d), 4: P(f.w, f.d)};
+      final exp = {1: const P(0, 0), 2: P(f.w, 0), 3: P(0, f.d), 4: P(f.w, f.d)};
       for (final m in ms) {
         final e = exp[m.id];
         if (e != null && (f.ground(m.mid) - e).len > 2) {
@@ -355,7 +358,7 @@ class Run {
     } else if (t >= j.timeout * 1000) {
       end('timeout');
     }
-    st.notifyListeners();
+    st.poke();
   }
 
   /// Kamera simülasyonu: göreve uygun sahte robot hareketi.
@@ -423,6 +426,6 @@ class Run {
     st.lastRes = res;
     st.trk = Trk(st.cfg);
     st.run = null;
-    st.notifyListeners();
+    st.poke();
   }
 }

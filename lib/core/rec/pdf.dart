@@ -55,10 +55,10 @@ pw.Widget _head(String title) => pw.Container(
       child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
         pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
           pw.Text('YTÜ EEF ÇDTP — İki Tekerlekli Ev İçi Hasta Destek Robotu',
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _navy)),
+              style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _navy)),
           pw.Text('BLM4991 · Grup 83 · Modül D Mobil Değerlendirme', style: const pw.TextStyle(fontSize: 9)),
         ]),
-        pw.Text(title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+        pw.Text(title, style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
       ]),
     );
 
@@ -67,7 +67,7 @@ pw.Widget _sim() => pw.Container(
       color: PdfColors.amber,
       padding: const pw.EdgeInsets.all(4),
       child: pw.Text('SİMÜLASYON / TEST KAYDI — resmî sonuç değildir',
-          textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)),
     );
 
 /// Bir test kaydından PDF rapor üretir; dosyayı kayıt klasörüne yazar.
@@ -100,7 +100,7 @@ Future<File> makePdf(RecRead r) async {
         pw.Expanded(
           child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             pw.Text('${res['task_ad'] ?? res['task']}',
-                style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                style: const pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
             pw.Text('Başlangıç (UTC): ${res['t0_utc'] ?? '—'}'),
             pw.Text('Süre: ${_n(res['dur_s'] as num?)} s (±2 s tolerans)'),
             pw.Text('Bitiş: ${{'manual': 'Elle', 'auto': 'Otomatik', 'timeout': 'Süre doldu', 'kesintili': 'Kesintili'}[res['end']] ?? res['end']}'),
@@ -117,7 +117,7 @@ Future<File> makePdf(RecRead r) async {
         ),
       ]),
       pw.SizedBox(height: 14),
-      pw.Text('Ölçütler', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+      pw.Text('Ölçütler', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
       pw.SizedBox(height: 4),
       pw.TableHelper.fromTextArray(
         headers: ['Ölçüt', 'Ölçülen', 'Eşik', 'Sonuç'],
@@ -126,19 +126,19 @@ Future<File> makePdf(RecRead r) async {
             ['${c['ad']}', '${c['deger']}', '${c['esik']}', c['ok'] == true ? '✓' : '✗'],
           ['Kutu durumu', 'Otomatik doğrulanmadı', 'Jüri gözlemi', '—'],
         ],
-        headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+        headerStyle: const pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
         headerDecoration: const pw.BoxDecoration(color: _navy),
         cellStyle: const pw.TextStyle(fontSize: 9),
       ),
       pw.SizedBox(height: 12),
-      pw.Text('Metrikler', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+      pw.Text('Metrikler', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
       pw.Text('Net mesafe: ${_n(m['net_cm'] as num?)} cm · Yol: ${_n(m['yol_cm'] as num?)} cm · '
           'En büyük sapma: ${_n(m['sapma_cm'] as num?)} cm · '
           'İşaretçi görünürlüğü: %${(((m['gorunur'] as num?) ?? 0) * 100).round()}'),
       pw.SizedBox(height: 12),
       pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Text('İz haritası (yukarıdan, cm)', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.Text('İz haritası (yukarıdan, cm)', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 4),
           pw.SizedBox(
             height: 180,
@@ -171,7 +171,7 @@ Future<File> makePdf(RecRead r) async {
         ])),
         pw.SizedBox(width: 12),
         pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Text('Eğim – zaman (°)', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.Text('Eğim – zaman (°)', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 4),
           pw.SizedBox(
             height: 180,
@@ -200,17 +200,17 @@ Future<File> makePdf(RecRead r) async {
         ])),
       ]),
       pw.SizedBox(height: 12),
-      pw.Text('Olaylar', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+      pw.Text('Olaylar', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
       for (final e in ((res['events'] as List?) ?? []).cast<Map>().take(30))
         pw.Text('${_n(((e['t'] as num?) ?? 0) / 1000)} s — ${e['e']}', style: const pw.TextStyle(fontSize: 9)),
       if (((res['events'] as List?) ?? []).isEmpty) pw.Text('Olay yok.', style: const pw.TextStyle(fontSize: 9)),
       pw.SizedBox(height: 12),
-      pw.Text('Kayıt bütünlüğü', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+      pw.Text('Kayıt bütünlüğü', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
       for (final k in files.keys)
         pw.Text('$k SHA-256: ${files[k]}', style: const pw.TextStyle(fontSize: 7)),
       pw.Text('Eşik özeti (cfg_hash): ${res['cfg_hash'] ?? '—'}', style: const pw.TextStyle(fontSize: 7)),
       pw.SizedBox(height: 10),
-      pw.Text('Sınırlamalar', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)),
+      pw.Text('Sınırlamalar', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)),
       pw.Text(
           '• Telemetri 1 Hz; şarj başlangıç anı ±1 s belirsizdir.\n'
           '• Kutu durumu ve "insan müdahalesi olmadan" şartı jüri gözlemidir.\n'
@@ -238,7 +238,7 @@ Future<File> makeO5Pdf(String sid, List<RecRead> runs, Directory dir) async {
       if (anySim) _sim(),
       pw.SizedBox(height: 10),
       pw.Text('Bütünleşik görev ve tekrarlanabilirlik — oturum $sid',
-          style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+          style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
       pw.SizedBox(height: 8),
       pw.TableHelper.fromTextArray(
         headers: ['Deneme', 'Kayıt', 'Süre (s)', 'Sonuç', 'Puan karşılığı'],
@@ -251,12 +251,12 @@ Future<File> makeO5Pdf(String sid, List<RecRead> runs, Directory dir) async {
             else
               ['${i + 1}', '—', '—', 'Yapılmadı', '0'],
         ],
-        headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
+        headerStyle: const pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
         headerDecoration: const pw.BoxDecoration(color: _navy),
       ),
       pw.SizedBox(height: 8),
       pw.Text('Toplam (bilgi amaçlı): ${passN * 5} / 20',
-          style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+          style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
       pw.Text('Nihai puanı jüri verir. Denemeler silinemez ve seçilemez; her başlatılan deneme kayda geçer.',
           style: const pw.TextStyle(fontSize: 9)),
     ]),

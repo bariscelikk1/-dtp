@@ -6,6 +6,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../core/ble/tel.dart';
 import '../core/geo/trk.dart';
 import '../core/judge/judge.dart';
+import '../core/st.dart';
 import '../main.dart';
 import 'jury.dart';
 import 'kit.dart';
@@ -241,9 +242,9 @@ class _LiveState extends State<Live> {
     return d;
   }
 
-  Widget _progress(dynamic r) {
+  Widget _progress(Run? r) {
     if (r == null) return const SizedBox.shrink();
-    final j = r.j as Judge;
+    final j = r.j;
     final c = j.c;
     switch (widget.task) {
       case Task.stat:

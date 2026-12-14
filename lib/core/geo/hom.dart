@@ -90,7 +90,7 @@ class Floor {
 
   static Floor fromCenters(Map<int, P> px, double w, double d) {
     final src = [px[1]!, px[2]!, px[3]!, px[4]!];
-    final dst = [P(0, 0), P(w, 0), P(0, d), P(w, d)];
+    final dst = [const P(0, 0), P(w, 0), P(0, d), P(w, d)];
     return Floor(homo(src, dst), w, d);
   }
 

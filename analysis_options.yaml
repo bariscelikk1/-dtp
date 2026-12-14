@@ -1,1 +1,13 @@
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+  errors:
+    # Bu Flutter sürümünde (3.50) SDK, package:flutter/material.dart'ı
+    # yeni/deneysel package:material_ui lehine "info" düzeyinde kullanımdan
+    # kaldırılmış işaretliyor. material_ui henüz olgunlaşmamış ayrı bir SDK
+    # paketi; tüm UI katmanını ona taşımak bu aşamada riskli ve kapsam dışı.
+    # Karar: material.dart'ta kal, bu bilgilendirmeyi bilinçli olarak bastır.
+    deprecated_member_use: ignore
 include: package:flutter_lints/flutter.yaml
