@@ -309,6 +309,7 @@ class Run {
   String _evt = '';
   late final bool sim;
   StreamSubscription? _gapSub;
+  bool _lostTrk = false;
 
   Run(this.st, this.task, this.c, this.w, this.j);
 
@@ -335,6 +336,10 @@ class Run {
     final tr = st.trk;
     final now = clock.ms();
     final vis = tr.seenAt != null && now - tr.seenAt! <= 300;
+    // İşaretçi > 1 s (c.lostS) kaybolursa olay logla (ŞART §7.3).
+    final lostNow = tr.seenAt != null && tr.lost(now);
+    if (lostNow && !_lostTrk) event('izleme_kaybi');
+    _lostTrk = lostNow;
     final tl = st.hub.last;
     final s = Smp(
       t: t,

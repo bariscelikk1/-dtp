@@ -100,7 +100,7 @@ class Judge {
 
   // şarj / yerleşme
   int? runAt, arrAt, chgAt, okAt;
-  bool chgPrev = false, chgAtStart = false;
+  bool chgPrev = false;
 
   // bütünleşik
   int stage = 0; // 0 hedefe git, 1 hedefte bekle, 2 bölgeye gir, 3 yerleş, 4 şarj
@@ -149,10 +149,7 @@ class Judge {
       drift = max(drift, (s.p! - p0!).len);
     }
     if (s.dir == want) wantSeen++;
-    if (n == 1) {
-      chgAtStart = s.chg;
-      chgPrev = s.chg;
-    }
+    if (n == 1) chgPrev = s.chg;
     if (s.chg && !chgPrev) chgAt ??= s.t;
     chgPrev = s.chg;
     if (fell) return true;
