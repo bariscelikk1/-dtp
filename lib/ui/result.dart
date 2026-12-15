@@ -53,6 +53,9 @@ class Result extends StatelessWidget {
               title: Text('Kutu durumu'),
               subtitle: Text('Otomatik doğrulanmadı (jüri gözlemi).'),
             ),
+            const SizedBox(height: 8),
+            Text('Olaylar', style: Theme.of(context).textTheme.titleMedium),
+            ..._events(res['events']),
             if (p(m['baslangic']) != null && p(m['son']) != null) ...[
               const SizedBox(height: 8),
               Text('İz', style: Theme.of(context).textTheme.titleMedium),
@@ -94,6 +97,39 @@ class Result extends StatelessWidget {
         ),
       ]),
     );
+  }
+
+  /// Test sırasında kaydedilen olaylar (telefon kımıldadı, kopma, izleme
+  /// kaybı vb.); salt gösterim, hükmü etkilemez.
+  List<Widget> _events(dynamic raw) {
+    final l = (raw as List? ?? []).cast<Map>();
+    if (l.isEmpty) return [const ListTile(dense: true, title: Text('Olay yok.'))];
+    String tr(String e) {
+      if (e.startsWith('kopma_')) {
+        final p = e.split('_');
+        final why = p.length > 1 ? p[1] : '?';
+        final ms = p.length > 2 ? p[2].replaceAll('ms', '') : '?';
+        return '${(why == 'kesilme') ? 'Bağlantı kesildi' : 'Telemetri boşluğu'} '
+            '(${(int.tryParse(ms) ?? 0) / 1000} s)';
+      }
+      return const {
+            'telefon_kimildadi': 'Telefon kımıldadı',
+            'izleme_kaybi': 'Kamera izleme kaybı (> 1 s)',
+            'kayit_basladi': 'Video kaydı başladı',
+            'kayit_baslamadi': 'Video kaydı başlatılamadı',
+          }[e] ??
+          e;
+    }
+
+    return l.map((e) {
+      final t = ((e['t'] as num?) ?? 0) / 1000;
+      return ListTile(
+        dense: true,
+        leading: const Icon(Icons.bolt, size: 18),
+        title: Text(tr('${e['e']}')),
+        trailing: Text('${t.toStringAsFixed(1).replaceAll('.', ',')} s'),
+      );
+    }).toList();
   }
 
   /// Jüri notu / kronometre değeri: zincire ek girdi olarak eklenir,
