@@ -125,7 +125,7 @@ void main() {
     // 5) DÜŞME örneği: 15. s'de devrilir → KALMALI (motor düşmeyi yakalıyor mu).
     final dus = oynat('Statik Denge (DÜŞME örneği)', Task.stat, (s) {
       final tilt = s >= 15 ? 80.0 : sin(s * 3) * 1.0;
-      return Pose(P(100, 50), tilt: tilt);
+      return Pose(const P(100, 50), tilt: tilt);
     }, maxMs: 35000);
     expect(dus.pass, isFalse, reason: 'Düşme kalmalıydı');
 

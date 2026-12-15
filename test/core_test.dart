@@ -1,13 +1,30 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:cdtp_eval/core/ble/tel.dart';
 import 'package:cdtp_eval/core/cfg.dart';
+import 'package:cdtp_eval/core/clock.dart';
 import 'package:cdtp_eval/core/geo/hom.dart';
 import 'package:cdtp_eval/core/geo/trk.dart';
 import 'package:cdtp_eval/core/judge/judge.dart';
 import 'package:cdtp_eval/core/rec/ledger.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// Testte kontrol edilebilir sahte telemetri kaynağı (yalnızca raw akışı).
+class _FakeSrc implements TelSrc {
+  final _raw = StreamController<String>.broadcast();
+  final _conn = StreamController<Conn>.broadcast();
+  @override
+  bool get sim => true;
+  @override
+  Stream<String> get raw => _raw.stream;
+  @override
+  Stream<Conn> get conn => _conn.stream;
+  void emit(String s) => _raw.add(s);
+  @override
+  Future<void> stop() async {}
+}
 
 Smp smp(int t, P? p, {double yaw = 90, Mv mv = Mv.still, Dir dir = Dir.none,
         bool chg = false, double tilt = 0}) =>
@@ -158,6 +175,116 @@ void main() {
         end = j.feed(smp(t, t % 500 == 0 ? const P(100, 50) : null));
       }
       expect(j.finish('auto').pass, isFalse);
+    });
+  });
+
+  group('Hub (bağlantı kopması, kayıp paket)', () {
+    late FakeClock fake;
+    late Hub hub;
+    late _FakeSrc src;
+
+    setUp(() async {
+      fake = FakeClock();
+      clock = fake;
+      hub = Hub();
+      src = _FakeSrc();
+      await hub.use(src);
+    });
+
+    tearDown(() async {
+      await hub.drop();
+      clock = SysClock();
+    });
+
+    Future<void> send(int t, String json) async {
+      fake.t = t;
+      src.emit(json);
+      await Future.delayed(Duration.zero);
+    }
+
+    test('1,9 s boşluk kopma sayılmaz', () async {
+      await send(0, '{"bat":80,"chg":false,"tilt":0,"seq":1}');
+      await send(1900, '{"bat":80,"chg":false,"tilt":0,"seq":2}');
+      expect(hub.gaps, isEmpty);
+    });
+
+    test('2,1 s boşluk kopma sayılır', () async {
+      await send(0, '{"bat":80,"chg":false,"tilt":0,"seq":1}');
+      await send(2100, '{"bat":80,"chg":false,"tilt":0,"seq":2}');
+      expect(hub.gaps.length, 1);
+      expect(hub.gaps.first.why, 'bosluk');
+    });
+
+    test('seq atlaması kayıp paket sayılır', () async {
+      await send(0, '{"bat":80,"chg":false,"tilt":0,"seq":1}');
+      await send(100, '{"bat":80,"chg":false,"tilt":0,"seq":5}');
+      expect(hub.lost, 3); // 2,3,4 kayıp
+    });
+
+    test('bozuk JSON çökmez, sayılır; iyi paket akışı bozulmaz', () async {
+      await send(0, '{"bat":80,"chg":false,"tilt":0,"seq":1}');
+      await send(100, '{"foo":1}');
+      await send(200, '{"bat":81,"chg":false,"tilt":0,"seq":2}');
+      expect(hub.bad, 1);
+      expect(hub.n, 2);
+      expect(hub.last!.seq, 2);
+    });
+  });
+
+  group('Yeniden değerlendirme ve mimari', () {
+    test('Aynı logdan yeniden değerlendirme aynı sonucu verir', () {
+      // Aynı örnek dizisini iki ayrı Judge'a besle; hüküm ve ölçütler birebir aynı olmalı.
+      List<Smp> senaryo() {
+        final out = <Smp>[];
+        var t = 0;
+        for (; t < 3000; t += 100) {
+          out.add(smp(t, const P(100, 20)));
+        }
+        for (var y = 0.0; y <= 100; y += 2.5) {
+          t += 100;
+          out.add(smp(t, P(100, 20 + y), mv: Mv.move, dir: Dir.fwd));
+        }
+        for (var k = 0; k < 40; k++) {
+          t += 100;
+          out.add(smp(t, const P(100, 120)));
+        }
+        return out;
+      }
+
+      Res evalAll(List<Smp> log) {
+        final j = Judge(Task.yon, Cfg(), want: Dir.fwd);
+        var end = false;
+        for (final s in log) {
+          if (!end) end = j.feed(s);
+        }
+        return j.finish(end ? 'auto' : 'manual');
+      }
+
+      final log = senaryo();
+      final r1 = evalAll(log);
+      final r2 = evalAll(log);
+      expect(r2.pass, r1.pass);
+      expect(r2.why, r1.why);
+      expect(r2.m['net_cm'], r1.m['net_cm']);
+      expect(r2.crit.map((c) => c.toJson().toString()).toList(),
+          r1.crit.map((c) => c.toJson().toString()).toList());
+    });
+
+    test('UI katmanı hükmü/kaydı doğrudan değiştiremez (statik tarama)', () {
+      // §9 [ŞART]: "Hükmü değiştiren ... hiçbir ekran ya da fonksiyon yoktur."
+      // lib/ui/*.dart hiçbir dosyada RecWrite açmaz, .seal() çağırmaz ve
+      // Judge/Res nesnesini kendi oluşturmaz (yalnızca salt okunur RecRead/Recs kullanır).
+      final dir = Directory('lib/ui');
+      expect(dir.existsSync(), isTrue, reason: 'lib/ui bulunamadı; testi proje kökünden çalıştırın');
+      final yasakli = RegExp(r'RecWrite\s*\.|\.seal\s*\(|Judge\s*\(');
+      for (final f in dir.listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart')) continue;
+        final s = f.readAsStringSync();
+        final m = yasakli.firstMatch(s);
+        expect(m, isNull,
+            reason: '${f.path} hükmü/kaydı doğrudan değiştirebilecek bir çağrı içeriyor: '
+                '${m?.group(0)}');
+      }
     });
   });
 
