@@ -66,12 +66,79 @@ gerçek Android/iOS cihaz veya emülatör yok (Android SDK kurulu değil, Xcode 
 - [x] Ö5 oturumu (başlatılan her deneme kalıcı, 4/4, özet tablo + PDF) — `lib/core/o5.dart`, `lib/ui/o5page.dart`
 - [x] Jüri/sunum modu (tam ekran, yatay, büyük rakamlar; çıkış: uzun bas) — `lib/ui/jury.dart`
 - [x] Jüri notu (zincire `note` girdisi, hüküm değişmez)
+- [x] Geçmiş ekranında filtre (Tümü/Geçti/Kaldı, simülasyon dahil/hariç) — `lib/ui/hist.dart`
+- [x] Sonuç ekranında "Olaylar" listesi (kopma, telefon kımıldadı, izleme kaybı, kayıt başlama) — `lib/ui/result.dart`
 - [ ] Rapor detayında video oynatıcı
+- [ ] Rapor detayında uygulama-içi eğim/hız–zaman grafiği (şu an yalnız PDF'te eğim–zaman var; bkz. aşağıdaki gap analizi)
+- [ ] Geçmiş listesinde kayıt başına "doğrulama rozeti" (bkz. gap analizi — maliyet/performans nedeniyle ertelendi)
 
 ### P2
 - [ ] Yedek mod: zemin işaretçisiz (solvePnP)
 - [ ] Kutu işaretçisi (ID 6) ile kutu düşme tespiti
 - [ ] Video dosyasından analiz
+
+## 15.12.2026 — Gap analizi (şartname/doküman ↔ kod karşılaştırması)
+
+Cihaz/derleme gerektirmeyen, saf Dart/doküman odaklı bir gözden geçirme yapıldı: `docs/GELISTIRME_PROMPTU.md`,
+`docs/ROBOT_VERI_SOZLESMESI.md`, `CLAUDE.md` ve tüm `lib/` satır satır okunup gereksinimlerle karşılaştırıldı.
+Her değişiklikten sonra `flutter analyze` (0 sorun) ve `flutter test` çalıştırıldı; **21/21 test geçiyor**
+(önceki 14 + bu turda eklenen 7 yeni test). `test/core_test.dart` ve `test/sim_demo_test.dart`'taki mevcut
+hiçbir test gevşetilmedi/silinmedi.
+
+### Uygulanan düzeltmeler (düşük risk, saf Dart/doküman)
+
+- **(e) Eksik zorunlu test — §11:** "Aynı logdan yeniden değerlendirme aynı sonucu verir" testi yoktu → eklendi
+  (`test/core_test.dart`, grup "Yeniden değerlendirme ve mimari").
+- **(e) Eksik zorunlu test — §9/§11:** "UI'ın hükmü değiştiremediğini doğrulayan mimari test" yoktu → eklendi:
+  `lib/ui/*.dart` kaynak metni taranıp hiçbirinin `RecWrite`, `.seal(` veya `Judge(` çağırmadığı doğrulanıyor
+  (gerçek bir mimari ihlali olsa bu test onu yakalar; bugün hepsi temiz).
+- **(e) Eksik zorunlu test — §11:** "1,9 s ve 2,1 s telemetri boşluğu; bozuk JSON; seq atlaması" `Hub` üzerinde
+  ayrı test edilmiyordu (yalnız dolaylı/duman testi vardı) → `FakeClock` ile 4 yeni `Hub` testi eklendi.
+- **(b) Kusurlu/yarım — §7.3 [ŞART]:** "İşaretçi > 1 s kaybolursa 'izleme kaybı' olayı" tanımlıydı ama hiçbir
+  yerde loglanmıyordu → `Run._tick` içine `izleme_kaybi` olay kaydı eklendi (`lib/core/st.dart`); `Trk.lost()`
+  eşiğini (c.lostS) kullanıyor, geçiş anında (yalnız bir kez) tetikleniyor.
+- **(a) Eksik teslimat — §13 madde 4:** `docs/KABUL_LISTESI.md` **hiç yoktu** → oluşturuldu: Ö4'ün 4 maddesi ve
+  Ö5 için satır satır "nasıl doğrulanır / simülasyonla mı gerçek robotla mı" tablosu.
+- **(b) Kusurlu/yarım — §10 ekran 7:** "Geçmiş: liste, **filtre**, doğrulama rozeti" — filtre hiç yoktu →
+  `lib/ui/hist.dart`'a Tümü/Geçti/Kaldı segmentli filtre + "Simülasyon dahil" anahtarı eklendi.
+- **(b) Kusurlu/yarım — §10 ekran 6/7:** "Sonuç ... olaylar" gösterimi yoktu (yalnız PDF'te vardı) →
+  `lib/ui/result.dart`'a "Olaylar" listesi eklendi (kopma, telefon kımıldadı, izleme kaybı vb. Türkçeleştirilmiş).
+- **(d) Ölü kod:** `Judge.chgAtStart` alanı hesaplanıp hiç okunmuyordu → kaldırıldı.
+- `docs/KABUL_LISTESI.md` ve bu bölüm birbirine referans verir; ileride tutarlı güncellenmeli.
+
+### İncelenip "gerçek sorun değil" denen noktalar (dokunulmadı, gerekçeli)
+
+- `Floor.robot()` içinde `apply(h,p) * k` ölçek düzeltmesinin orijini (0,0) etrafında yapıldığı, oysa yorumun
+  "kameranın altındaki nokta" dediği ilk bakışta tutarsız görünüyor. Türetmeyle doğrulandı: hükme giren tüm
+  büyüklükler (net mesafe, yol, sapma, dock'a göre konum/alan) **farklar**dır ve aynı formülle hesaplanan
+  referans noktalarına (Dock dahil) göre alınır; sabit ofset farklarda sadeleşir. Yalnız UI'daki "Konum" mutlak
+  gösterimi hafifçe kaymış olabilir ama hükme girmiyor — düzeltme gerekmiyor.
+- `St.teachDock()`, şartnamenin "kamerada iki dokunuşla istasyon tanımlama" betimlemesinden farklı olarak robotu
+  fiziksel olarak istasyona koyup "Şarj konumunu öğret" ile öğretiyor. Bu, §4.2'nin serbest bıraktığı bir
+  tasarım kararı ve README "Kullanım" bölümünde zaten doğru şekilde anlatılıyor — tutarsızlık değil.
+- `Judge._chgDone`: `chgAt` bazen `arrAt`'tan önce ölçülebilir (şarj teması, "yerleşme" debounce'ından önce
+  başlayabilir); bu normal/beklenen durumda hükmü **doğru** şekilde geçti yapıyor. Yalnız çok uç bir senaryoda
+  (chg sinyali gerçek temastan çok önce, yanlışlıkla tetiklenirse) `lag` negatif olup eşiği her zaman geçebilir.
+  Gerçek donanımda CHG sinyali teması gerektirdiğinden olasılığı düşük; `Judge`'ı (hükmü üreten en kritik sınıf)
+  test kapsamı olmadan bu uç durum için değiştirmek riskli bulundu → **değiştirilmedi**, not olarak bırakıldı.
+- Ana ekranda ayrı bir "Sunum Modu" düğmesi yok (§10 ekran 1 listesinde var); jüri modu bunun yerine canlı test
+  ekranındaki slideshow simgesinden açılıyor. Jüri modu zaten seçili bir göreve bağlı çalıştığından (büyük
+  rakamlarla gösterilecek bir test olmadan anlamı yok), bu mantıklı bir yer; düşük değerli/düşük öncelikli
+  bir gezinme tutarsızlığı olarak bırakıldı.
+- Ayarlar ekranında açık/koyu tema için elle anahtar yok; `MaterialApp` `theme`/`darkTheme` ile **sistemi
+  otomatik takip ediyor**, yani hem açık hem koyu tema zaten çalışıyor. Elle geçiş [EKİP] tasarım notunda
+  (§10) listelense de işlevsel bir eksiklik değil — düşük öncelik, eklenmedi.
+- Geçmiş listesinde her kayıt için "doğrulama rozeti" eklenmedi: mevcut `Ledger.verify()` tüm zinciri (ve
+  video dahil tüm dosyaların SHA-256'sını) baştan hesaplıyor; bunu listedeki her öğe için otomatik/eager
+  çağırmak büyük video dosyalarıyla UI'yı kilitleyebilir. Öneri: ileride liste öğesine "doğrula" düğmesi
+  (istek üzerine, tek kayıt) eklensin — şimdilik eklenmedi.
+- Uygulama-içi eğim–zaman / hız–zaman grafiği Sonuç ekranına eklenmedi (yalnız PDF raporda eğim–zaman +
+  iz haritası var). Görsel `CustomPainter` eklemek bu ortamda (cihazda render edilemiyor) görsel doğrulama
+  yapılamadan risk taşıdığı için ertelendi; PDF zaten bu bilgiyi karşılıyor.
+
+### Değişmeyen kararlar
+Android+iOS platform kararı, pubspec sürümleri (`flutter_blue_plus` 1.x dahil), `CLAUDE.md`/`PROGRESS.md`
+kararlarının hiçbiri bu turda değiştirilmedi.
 
 ### İlk gerçek robot denemesinden sonra ayarlanacak [AYAR]
 `markH` (işaretçi yüksekliği), `spdOn/spdOff`, `omOn/omOff`, `recOn/recOff`, `fallTilt`, `driftMax`, `dirTol`, `dockPos/dockYaw/dockTilt`, zaman aşımları.
