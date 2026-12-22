@@ -43,7 +43,7 @@ class Smp {
   final bool telOk; // telemetri taze mi
   final bool chg;
   final double tilt;
-  final int bat;
+  final int? bat;
   Smp({
     required this.t,
     this.p,
@@ -53,7 +53,7 @@ class Smp {
     required this.telOk,
     required this.chg,
     required this.tilt,
-    required this.bat,
+    this.bat,
   });
 }
 

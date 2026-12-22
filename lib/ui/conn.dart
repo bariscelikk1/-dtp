@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../core/ble/ble_tel.dart';
 import '../core/ble/sim_tel.dart';
 import '../core/ble/tel.dart';
+import '../core/ble/wifi_tel.dart';
 import '../core/judge/judge.dart' show f1;
 import '../main.dart';
 import 'kit.dart';
@@ -19,6 +20,7 @@ class ConnPage extends StatefulWidget {
 class _ConnState extends State<ConnPage> {
   Scn scn = Scn.normal;
   String? err;
+  static String host = 'robot.local'; // uygulama açıkken hatırlanır
 
   Future<bool> _perm() async {
     final req = <Permission>[
@@ -72,8 +74,8 @@ class _ConnState extends State<ConnPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Wrap(spacing: 28, runSpacing: 16, children: [
-                      Big('Şarj', t == null ? '—' : '${t.bat}', unit: '%'),
-                      Big('Şarj oluyor', t == null ? '—' : (t.chg ? 'Evet' : 'Hayır'),
+                      Big('Şarj', t?.bat == null ? '—' : '${t!.bat}', unit: '%'),
+                      Big('Şarj oluyor', t?.chg == null ? '—' : (t!.chg! ? 'Evet' : 'Hayır'),
                           color: t?.chg == true ? okC : null),
                       Big('Eğim', t == null ? '—' : f1(t.tilt), unit: '°'),
                       Big('Gerilim', t?.v == null ? '—' : f1(t!.v!), unit: 'V'),
@@ -84,7 +86,24 @@ class _ConnState extends State<ConnPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text('Gerçek robot', style: Theme.of(context).textTheme.titleMedium),
+                Text('Gerçek robot (Wi-Fi)', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                TextFormField(
+                  initialValue: host,
+                  autocorrect: false,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(labelText: 'Robot adresi (robot.local veya IP)'),
+                  onChanged: (v) => host = v.trim(),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                    onPressed: () {
+                      if (host.isNotEmpty) st.useSrc(WifiTel(host));
+                    },
+                    icon: const Icon(Icons.wifi),
+                    label: const Text('Wi-Fi ile bağlan')),
+                const Divider(height: 32),
+                Text('Gerçek robot (Bluetooth)', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 Row(children: [
                   FilledButton.icon(

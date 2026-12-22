@@ -7,9 +7,9 @@ import '../clock.dart';
 
 /// Tek telemetri paketi.
 class Tel {
-  final int bat; // %
+  final int? bat; // %; robot göndermiyorsa null
   final double? v; // V
-  final bool chg; // donanım CHG sinyali
+  final bool? chg; // donanım CHG sinyali; yoksa null
   final double tilt; // °
   final double tmax; // son 1 s en büyük |eğim| (yoksa |tilt|)
   final String mode; // idle / balance / recover / fault
@@ -17,9 +17,9 @@ class Tel {
   final int at; // alım zamanı (monotonik ms)
 
   const Tel({
-    required this.bat,
+    this.bat,
     this.v,
-    required this.chg,
+    this.chg,
     required this.tilt,
     required this.tmax,
     required this.mode,
@@ -33,14 +33,18 @@ class Tel {
       final j = jsonDecode(s);
       if (j is! Map) return null;
       final bat = j['bat'], chg = j['chg'], tilt = j['tilt'], seq = j['seq'];
-      if (bat is! num || chg is! bool || tilt is! num || seq is! num) {
+      // bat ve chg isteğe bağlı, ama gelirse doğru tipte olmalı
+      if ((bat != null && bat is! num) ||
+          (chg != null && chg is! bool) ||
+          tilt is! num ||
+          seq is! num) {
         return null;
       }
       final tm = j['tmax'];
       return Tel(
-        bat: bat.round().clamp(0, 100),
+        bat: (bat as num?)?.round().clamp(0, 100),
         v: (j['v'] as num?)?.toDouble(),
-        chg: chg,
+        chg: chg as bool?,
         tilt: tilt.toDouble(),
         tmax: tm is num ? tm.toDouble().abs() : tilt.toDouble().abs(),
         mode: j['mode'] is String ? j['mode'] as String : '',

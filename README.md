@@ -40,6 +40,7 @@ Kısayollar: Xcode'da çalıştır **Cmd+R**, durdur **Cmd+.**; VS Code'da komut
 ## Kullanım
 
 1. **Robot Bağlantısı:** Gerçek robot için "Robotu tara → Bağlan"; robot yoksa "Simülasyonu başlat". Simülasyonda elle CHG anahtarı ve "Salla" düğmesi var.
+   - **Wi-Fi ile:** telefon ve robot aynı ağdayken adrese `robot.local` ya da robotun IP'sini yazıp "Wi-Fi ile bağlan". Uygulama yalnız veri okur. Robot henüz `bat` ve `chg` göndermediği için pil ve şarj “—” görünür, şarj görevi başlatılamaz.
 2. **Kurulum** (bir kez, test alanında):
    - Telefonu tripodla sabitle (yüksek ve aşağı dik bakış).
    - `docs/CDTP_ArUco_Isaretleri.pdf` %100 ölçekle basılır. ID 1 sol arka, 2 sağ arka, 3 sol ön, 4 sağ ön köşeye; ID 0 robotun üst katına yere paralel.

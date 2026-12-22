@@ -209,7 +209,8 @@ class St extends ChangeNotifier {
     final t = hub.last;
     if (a == null) return 'Robot işaretçisi görülmüyor';
     if (t == null || !hub.fresh) return 'Robottan taze veri yok';
-    if (!t.chg) return 'Robot şarj olmuyor; önce istasyona doğru yerleştirin';
+    if (t.chg == null) return 'Robottan şarj (CHG) bilgisi gelmiyor';
+    if (t.chg != true) return 'Robot şarj olmuyor; önce istasyona doğru yerleştirin';
     dock = Dock(a.$1, a.$2, t.tilt);
     _saveSetup();
     notifyListeners();
@@ -257,7 +258,7 @@ class St extends ChangeNotifier {
       ('Robot dengede (|eğim| < 3°)', tl != null && tl.tilt.abs() < 3),
       if (t == Task.sarj || t == Task.but)
         ('Şarj konumu öğretildi', dock != null || camSim),
-      if (t == Task.sarj) ('Robot şu an şarj olmuyor', tl != null && !tl.chg),
+      if (t == Task.sarj) ('Robot şu an şarj olmuyor', tl?.chg == false),
     ];
   }
 
@@ -350,7 +351,7 @@ class Run {
       telOk: st.hub.fresh,
       chg: tl?.chg ?? false,
       tilt: tl?.tilt ?? 0,
-      bat: tl?.bat ?? 0,
+      bat: tl?.bat,
     );
     if (s.p != null && (st.trail.isEmpty || (st.trail.last - s.p!).len > 1)) {
       st.trail.add(s.p!);

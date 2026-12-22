@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:cdtp_eval/core/ble/tel.dart';
+import 'package:cdtp_eval/core/ble/wifi_tel.dart';
 import 'package:cdtp_eval/core/cfg.dart';
 import 'package:cdtp_eval/core/clock.dart';
 import 'package:cdtp_eval/core/geo/hom.dart';
@@ -59,6 +60,18 @@ void main() {
     test('Bozuk paket null döner, çökmez', () {
       expect(Tel.parse('{"bat":', 0), isNull);
       expect(Tel.parse('{"foo":1}', 0), isNull);
+    });
+    test('bat ve chg olmadan da paket geçerli', () {
+      final t = Tel.parse('{"tilt":1,"seq":1}', 0)!;
+      expect(t.bat, isNull);
+      expect(t.chg, isNull);
+    });
+    test('Wi-Fi durum çevirisi', () {
+      String m(Map d) => WifiTel.pack(d, 0, 1)['mode'];
+      expect(m({'armed': false}), 'idle');
+      expect(m({'armed': true, 'fault': 'none'}), 'balance');
+      expect(m({'armed': true, 'balancePriority': true}), 'recover');
+      expect(m({'armed': true, 'fault': 'x'}), 'fault');
     });
     test('tmax yoksa |tilt|', () {
       expect(Tel.parse('{"bat":5,"chg":false,"tilt":-4,"seq":1}', 0)!.tmax, 4);

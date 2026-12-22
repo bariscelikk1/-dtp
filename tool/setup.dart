@@ -17,6 +17,7 @@ void _android() {
   var s = f.readAsStringSync();
   const perms = [
     '<uses-permission android:name="android.permission.CAMERA" />',
+    '<uses-permission android:name="android.permission.INTERNET" />',
     '<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />',
     '<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
     '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />',
@@ -37,6 +38,7 @@ void _ios() {
   if (!f.existsSync()) return;
   var s = f.readAsStringSync();
   const keys = {
+    'NSLocalNetworkUsageDescription': 'Robota yerel Wi-Fi üzerinden bağlanıp eğim bilgisini almak için kullanılır.',
     'NSCameraUsageDescription': 'Robotun hareketini ölçmek ve test videosunu kaydetmek için kamera kullanılır.',
     'NSBluetoothAlwaysUsageDescription': 'Robottan şarj ve eğim bilgisini almak için Bluetooth kullanılır.',
     'NSMicrophoneUsageDescription': 'Ses kaydedilmez; yalnızca video kaydı için sistem bu izni isteyebilir.',

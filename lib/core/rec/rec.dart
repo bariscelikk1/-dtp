@@ -34,7 +34,7 @@ class RecWrite {
       s.t,
       DateTime.now().toUtc().toIso8601String(),
       s.telOk ? 1 : 0,
-      s.bat,
+      s.bat ?? '',
       s.chg ? 1 : 0,
       s.tilt.toStringAsFixed(1),
       n(s.p?.x),

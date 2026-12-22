@@ -91,8 +91,8 @@ class _JuryState extends State<Jury> {
                       _tile('YÖN', dirTr(tr.dir == Dir.none ? tr.lastDir : tr.dir)),
                     ])),
                     Expanded(child: Row(children: [
-                      _tile('ŞARJ', t == null ? '—' : '${t.bat}', u: '%'),
-                      _tile('ŞARJ OLUYOR', t == null ? '—' : (t.chg ? 'EVET' : 'HAYIR'),
+                      _tile('ŞARJ', t?.bat == null ? '—' : '${t!.bat}', u: '%'),
+                      _tile('ŞARJ OLUYOR', t?.chg == null ? '—' : (t!.chg! ? 'EVET' : 'HAYIR'),
                           c: t?.chg == true ? okC : null),
                       _tile('EĞİM', t == null ? '—' : f1(t.tilt), u: '°'),
                       _tile('MESAFE', f1(r?.j.net ?? 0), u: 'cm'),
