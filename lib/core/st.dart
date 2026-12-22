@@ -194,12 +194,14 @@ class St extends ChangeNotifier {
     }
     f.k = k;
     f.cal = true;
+    dock = null; // eski ölçekle öğretilen şarj konumu geçersiz
     _saveSetup();
     notifyListeners();
     return null;
   }
 
   void setFront(int deg) {
+    if (floor?.front != deg) dock = null; // yön değişti, yeniden öğretilmeli
     floor?.front = deg;
     _saveSetup();
     notifyListeners();
@@ -282,7 +284,7 @@ class St extends ChangeNotifier {
     trail.clear();
     if (hub.last != null) trk.tel(hub.last!);
     final simDock = camSim ? Dock(const P(100, 50), 90, 0) : null;
-    run = Run(this, t, snap, w, Judge(t, snap, want: want, dock: dock ?? simDock));
+    run = Run(this, t, snap, w, Judge(t, snap, want: want, dock: camSim ? simDock : dock));
     run!.go(); // t0: "Testi Başlat" anı
     if (!camSim && cam.ready) {
       try {

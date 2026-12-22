@@ -252,8 +252,9 @@ class Judge {
         vis < c.visMin ? 'Kanıt yetersiz: işaretçi yeterince görülmedi' : ''));
 
     final tel = n == 0 ? 0.0 : nTel / n;
-    cr.add(Crit('veri', 'Robot verisi sürekli', tel >= 0.9,
-        '%${(tel * 100).round()}', '≥ %90'));
+    // telOk yalnız veri gapS'den eskiyse false olur: tek örnek bile kopmadır
+    cr.add(Crit('veri', 'Robot verisi sürekli', nTel == n,
+        nTel == n ? 'Kopma yok' : 'Koptu (%${(tel * 100).floor()} taze)', '${f1(c.gapS)} s üstü kopma yok'));
 
     switch (task) {
       case Task.stat:

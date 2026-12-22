@@ -190,6 +190,15 @@ void main() {
       expect(j.finish('auto').pass, isFalse);
     });
 
+    test('Birkaç saniyelik kopma statik dengeyi geçirmez', () {
+      final j = Judge(Task.stat, Cfg());
+      var end = false;
+      for (var t = 0; !end; t += 100) {
+        end = j.feed(smp(t, const P(100, 50), telOk: t < 10000 || t >= 12000));
+      }
+      expect(j.finish('auto').pass, isFalse);
+    });
+
     test('Kısa CHG darbesi şarj testini geçirmez', () {
       final d = Dock(const P(100, 100), 90, 0);
       final j = Judge(Task.sarj, Cfg(), dock: d);
