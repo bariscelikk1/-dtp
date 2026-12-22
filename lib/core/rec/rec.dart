@@ -17,7 +17,7 @@ class RecWrite {
   RecWrite._(this.dir, this.id);
 
   static const cols =
-      't_ms,wall_iso,tel_ok,bat,chg,tilt,x_cm,y_cm,yaw_deg,mv,dir,net_cm,kutu_x,kutu_y,evt';
+      't_ms,wall_iso,tel_ok,bat,chg,tilt,x_cm,y_cm,yaw_deg,mv,dir,net_cm,kutu_x,kutu_y,cam_ok,evt';
 
   static Future<RecWrite> open(String id) async {
     final root = await Recs.root();
@@ -46,6 +46,7 @@ class RecWrite {
       net.toStringAsFixed(1),
       n(s.box?.x),
       n(s.box?.y),
+      s.camOk ? 1 : 0,
       evt.replaceAll(',', ';'),
     ].join(','));
   }

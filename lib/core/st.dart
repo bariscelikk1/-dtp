@@ -413,11 +413,12 @@ class St extends ChangeNotifier {
       await O5Store.add(o5!.sid, id);
       o5!.ids.add(id);
     }
+    final boxOn = boxSeen;
     trk = Trk(snap);
     trail.clear();
     if (hub.last != null) trk.tel(hub.last!);
     final simDock = camSim ? Dock(const P(100, 50), 90, 0) : null;
-    run = Run(this, t, snap, w, Judge(t, snap, want: want, dock: camSim ? simDock : dock));
+    run = Run(this, t, snap, w, Judge(t, snap, want: want, dock: camSim ? simDock : dock, boxOn: boxOn));
     run!.go(); // t0: "Testi Başlat" anı
     if (!camSim && cam.ready) {
       try {
@@ -493,6 +494,7 @@ class Run {
       box: st.camSim
           ? const P(0, 0)
           : (vis && st.boxSeen ? st.boxOff : null),
+      camOk: !st.cam.opening,
     );
     if (s.p != null && (st.trail.isEmpty || (st.trail.last - s.p!).len > 1)) {
       st.trail.add(s.p!);
