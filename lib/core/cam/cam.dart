@@ -61,17 +61,27 @@ class Cam {
   /// Kayıt başlar; kare akışı kayıt sırasında da sürer.
   Future<void> startRec() async {
     if (ctl!.value.isStreamingImages) await ctl!.stopImageStream();
-    await ctl!.startVideoRecording(onAvailable: _on);
-    rec = true;
+    try {
+      await ctl!.startVideoRecording(onAvailable: _on);
+      rec = true;
+    } catch (_) {
+      await _stream(); // kayıt açılamasa da takip sürsün
+      rec = false;
+      rethrow;
+    }
   }
 
   /// Kaydı bitirir, video dosyasının yolunu döner.
   Future<String?> stopRec() async {
     if (!rec) return null;
     rec = false;
-    final f = await ctl!.stopVideoRecording();
-    await _stream();
-    return f.path;
+    try {
+      return (await ctl!.stopVideoRecording()).path;
+    } finally {
+      try {
+        await _stream();
+      } catch (_) {} // akış açılamasa da video yolu kaybolmasın
+    }
   }
 
   Future<void> dispose() async {

@@ -32,7 +32,7 @@ class _JuryState extends State<Jury> {
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-    WakelockPlus.disable();
+    // ekran kilidi alttaki test ekranında açık kalır; onu o kapatır
     super.dispose();
   }
 

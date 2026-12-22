@@ -32,7 +32,10 @@ class _ConnState extends State<ConnPage> {
       if (Platform.isIOS) Permission.bluetooth,
     ];
     final r = await req.request();
-    final ok = r.values.every((s) => s.isGranted || s.isLimited);
+    // konum yalnız Android ≤11 için; yeni sürümlerde manifestte yok, reddi önemsiz
+    final ok = r.entries
+        .where((e) => e.key != Permission.locationWhenInUse)
+        .every((e) => e.value.isGranted || e.value.isLimited);
     if (!ok) {
       setState(() => err = 'Bluetooth izni verilmedi. Ayarlar > Uygulamalar > '
           'ÇDTP Değerlendirici > İzinler kısmından açabilirsiniz.');

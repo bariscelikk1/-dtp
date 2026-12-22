@@ -84,9 +84,10 @@ class Floor {
   final List<double> h; // piksel → cm (z = 0)
   final double w, d;
   double k; // ölçek katsayısı (kalibrasyon)
+  bool cal; // ölçek kalibrasyonu yapıldı mı
   int front; // işaretçinin hangi kenarı robotun önü: 0/90/180/270
 
-  Floor(this.h, this.w, this.d, {this.k = 1, this.front = 0});
+  Floor(this.h, this.w, this.d, {this.k = 1, this.front = 0, this.cal = false});
 
   static Floor fromCenters(Map<int, P> px, double w, double d) {
     final src = [px[1]!, px[2]!, px[3]!, px[4]!];
@@ -117,7 +118,7 @@ class Floor {
   }
 
   Map<String, dynamic> toJson() =>
-      {'h': h, 'w': w, 'd': d, 'k': k, 'front': front};
+      {'h': h, 'w': w, 'd': d, 'k': k, 'front': front, 'cal': cal};
 
   static Floor fromJson(Map j) => Floor(
         (j['h'] as List).map((e) => (e as num).toDouble()).toList(),
@@ -125,6 +126,7 @@ class Floor {
         (j['d'] as num).toDouble(),
         k: (j['k'] as num).toDouble(),
         front: (j['front'] as num).toInt(),
+        cal: j['cal'] == true,
       );
 }
 

@@ -67,6 +67,15 @@ class Ledger {
       prev = e['hash'] as String;
       if (recs != null && e['kind'] == 'test') {
         final files = (e['files'] as Map).cast<String, String>();
+        final dir = Directory('${recs.path}/${e['id']}');
+        if (await dir.exists()) {
+          await for (final x in dir.list()) {
+            final name = x.uri.pathSegments.where((s) => s.isNotEmpty).last;
+            if (!files.containsKey(name) && !name.endsWith('.pdf')) {
+              return 'Kayıt ${e['id']}: $name sonradan eklenmiş';
+            }
+          }
+        }
         for (final kv in files.entries) {
           final f = File('${recs.path}/${e['id']}/${kv.key}');
           if (!await f.exists()) return 'Kayıt ${e['id']}: ${kv.key} yok';
@@ -74,6 +83,17 @@ class Ledger {
             return 'Kayıt ${e['id']}: ${kv.key} değiştirilmiş';
           }
         }
+      }
+    }
+    // zincirin sonu silinmiş ya da elle kayıt eklenmişse yakala
+    if (recs != null && await recs.exists()) {
+      final ids = {for (final e in all) if (e['kind'] == 'test') e['id']};
+      await for (final d in recs.list()) {
+        if (d is! Directory) continue;
+        if (!await File('${d.path}/result.json').exists() &&
+            !await File('${d.path}/log.csv').exists()) continue;
+        final id = d.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        if (!ids.contains(id)) return 'Kayıt $id zincirde yok';
       }
     }
     return null;

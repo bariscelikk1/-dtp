@@ -41,6 +41,8 @@ class St extends ChangeNotifier {
   final _floorBuf = <int, List<P>>{};
   bool collecting = false;
   final _robotBuf = <(P, double)>[];
+  int _robotAt = 0, _moved = 0;
+  bool starting = false, _opening = false;
 
   // --- Test ---
   Run? run;
@@ -60,14 +62,29 @@ class St extends ChangeNotifier {
     hub.data.listen((t) => trk.tel(t));
     hub.addListener(notifyListeners);
     await Recs.sealOrphans();
+    final ses = await O5Store.all();
+    if (ses.isNotEmpty && !ses.last.full) o5 = ses.last; // yarım oturum sürsün
     try {
       await det.start();
       det.out.listen((e) => _onMarks(e.$1, e.$2));
       cam.onFrame = (f) => det.push(f);
-      await cam.init();
     } catch (e) {
       camErr = 'Kamera başlatılamadı: $e';
     }
+    await openCam();
+  }
+
+  /// Kamerayı açar; izin sonradan verilirse tekrar çağrılır.
+  Future<void> openCam() async {
+    if (cam.ready || _opening) return;
+    _opening = true;
+    try {
+      await cam.init();
+      camErr = null;
+    } catch (e) {
+      camErr = 'Kamera başlatılamadı: $e';
+    }
+    _opening = false;
     notifyListeners();
   }
 
@@ -111,18 +128,22 @@ class St extends ChangeNotifier {
     if (f != null) {
       // telefon kımıldadı mı? (yerdeki işaretçiler beklenen yerde mi)
       final exp = {1: const P(0, 0), 2: P(f.w, 0), 3: P(0, f.d), 4: P(f.w, f.d)};
-      for (final m in ms) {
-        final e = exp[m.id];
-        if (e != null && (f.ground(m.mid) - e).len > 2) {
-          if (!phoneMoved) run?.event('telefon_kimildadi');
+      final seen = ms.where((m) => exp[m.id] != null);
+      if (seen.any((m) => (f.ground(m.mid) - exp[m.id]!).len > 2)) {
+        if (++_moved >= 10 && !phoneMoved) {
+          run?.event('telefon_kimildadi');
           phoneMoved = true;
         }
+      } else if (seen.isNotEmpty) {
+        _moved = 0;
       }
     }
     final r = robotMark;
     if (f != null && r != null) {
       final (p, y) = f.robot(r.c);
       trk.feed(t, p, y);
+      if (t - _robotAt > 500) _robotBuf.clear(); // eski konum karışmasın
+      _robotAt = t;
       _robotBuf.add((p, y));
       if (_robotBuf.length > 30) _robotBuf.removeAt(0);
     } else {
@@ -160,7 +181,10 @@ class St extends ChangeNotifier {
           '3 numara 1\'in önünde olmalı.';
     }
     floor = f;
+    dock = null; // zemin değişti, eski şarj konumu geçersiz
     phoneMoved = false;
+    _moved = 0;
+    _robotBuf.clear();
     _saveSetup();
     notifyListeners();
     return null;
@@ -192,13 +216,18 @@ class St extends ChangeNotifier {
           'Mesafeyi ve işaretçi yerleşimini kontrol edin.';
     }
     f.k = k;
+    f.cal = true;
+    _robotBuf.clear();
+    dock = null; // eski ölçekle öğretilen şarj konumu geçersiz
     _saveSetup();
     notifyListeners();
     return null;
   }
 
   void setFront(int deg) {
+    if (floor?.front != deg) dock = null; // yön değişti, yeniden öğretilmeli
     floor?.front = deg;
+    _robotBuf.clear();
     _saveSetup();
     notifyListeners();
   }
@@ -207,7 +236,7 @@ class St extends ChangeNotifier {
   String? teachDock() {
     final a = robotAvg();
     final t = hub.last;
-    if (a == null) return 'Robot işaretçisi görülmüyor';
+    if (a == null || clock.ms() - _robotAt > 500) return 'Robot işaretçisi görülmüyor';
     if (t == null || !hub.fresh) return 'Robottan taze veri yok';
     if (t.chg == null) return 'Robottan şarj (CHG) bilgisi gelmiyor';
     if (t.chg != true) return 'Robot şarj olmuyor; önce istasyona doğru yerleştirin';
@@ -253,7 +282,11 @@ class St extends ChangeNotifier {
     final seen = camSim || (robotMark != null && floor != null);
     return [
       ('Kurulum tamam', setupOk),
+      ('Ölçek kalibrasyonu yapıldı', camSim || floor?.cal == true),
       ('Robot işaretçisi görünüyor', seen),
+      ('Telefon kımıldamadı (kımıldadıysa zemini yeniden kur)', camSim || !phoneMoved),
+      ('Robotta arıza yok', tl?.mode != 'fault'),
+      if (t == Task.stat) ('Motorlar açık (robot dengede duruyor)', tl != null && tl.mode != 'idle'),
       ('Robottan taze veri (< ${f1(cfg.gapS)} s)', hub.fresh),
       ('Robot dengede (|eğim| < 3°)', tl != null && tl.tilt.abs() < 3),
       if (t == Task.sarj || t == Task.but)
@@ -262,11 +295,23 @@ class St extends ChangeNotifier {
     ];
   }
 
-  bool canStart(Task t) => run == null && checks(t).every((c) => c.$2);
+  bool canStart(Task t) => run == null && !starting && checks(t).every((c) => c.$2);
 
   // ---------------- Test yaşam döngüsü ----------------
 
   Future<void> start(Task t, {Dir want = Dir.fwd}) async {
+    if (run != null || starting) return; // çift basış iki test açmasın
+    starting = true;
+    notifyListeners();
+    try {
+      await _start(t, want);
+    } finally {
+      starting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _start(Task t, Dir want) async {
     final snap = cfg.snap(); // eşikler bu anda kilitlenir
     final id = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
     final w = await RecWrite.open(id);
@@ -279,7 +324,7 @@ class St extends ChangeNotifier {
     trail.clear();
     if (hub.last != null) trk.tel(hub.last!);
     final simDock = camSim ? Dock(const P(100, 50), 90, 0) : null;
-    run = Run(this, t, snap, w, Judge(t, snap, want: want, dock: dock ?? simDock));
+    run = Run(this, t, snap, w, Judge(t, snap, want: want, dock: camSim ? simDock : dock));
     run!.go(); // t0: "Testi Başlat" anı
     if (!camSim && cam.ready) {
       try {

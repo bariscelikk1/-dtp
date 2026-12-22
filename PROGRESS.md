@@ -153,3 +153,6 @@ kararlarının hiçbiri bu turda değiştirilmedi.
 - `wifi` dalı: robotun web sunucusundan telemetri (`lib/core/ble/wifi_tel.dart`), pil/şarj isteğe bağlı.
 - APK GitHub Actions ile derleniyor (`.github/workflows/apk.yml`); analiz, testler ve release derlemesi geçti.
 - Açık: telefonda ve gerçek robotla denenmedi. Robot CHG göndermediği için şarj ve bütünleşik görev geçemez.
+- Düzeltildi: telemetri kopunca ve kısa CHG darbesinde artık GEÇTİ yok; ölçek kalibrasyonu zorunlu; kamera kaydı hatası takibi durdurmuyor; zincirde olmayan kayıt yakalanıyor; BLE izin akışı (cihazda denenmedi).
+- Açık: APK imza anahtarı her derlemede değişiyor.
+- İkinci tur: veri kopması (> gapS) artık KALDI; ölçek/ön yön değişince şarj konumu silinir; kamera simülasyonu kendi şarj konumunu kullanır. Açık: zincir sonu + result.json birlikte silinirse ve sonradan eklenen video yakalanmıyor.

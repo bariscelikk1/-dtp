@@ -31,7 +31,18 @@ class CamView extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: AspectRatio(aspectRatio: 1 / c.value.aspectRatio, child: CameraPreview(c)),
+      child: ConstrainedBox(
+        // dikey tutuşta önizleme ekranı kaplamasın
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.45),
+        child: Center(
+          child: AspectRatio(
+            aspectRatio: MediaQuery.orientationOf(context) == Orientation.portrait
+                ? 1 / c.value.aspectRatio
+                : c.value.aspectRatio,
+            child: CameraPreview(c),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -54,7 +65,9 @@ class _SetupState extends State<Setup> {
   @override
   void initState() {
     super.initState();
-    Permission.camera.request();
+    Permission.camera.request().then((s) {
+      if (s.isGranted) st.openCam();
+    });
   }
 
   void _say(String? m) => setState(() => msg = m);
@@ -171,7 +184,11 @@ class _SetupState extends State<Setup> {
               FilledButton(
                 onPressed: a == null || b == null
                     ? null
-                    : () => _say(st.setScale(a!, b!, _num(realC) ?? 100) ?? 'Ölçek kaydedildi ✓'),
+                    : () {
+                        final e = st.setScale(a!, b!, _num(realC) ?? 100);
+                        if (e == null) a = b = null; // eski noktalar yeni katsayıyla kullanılmasın
+                        _say(e ?? 'Ölçek kaydedildi ✓');
+                      },
                 child: const Text('Ölçeği hesapla'),
               ),
               if (f != null) Text('Ölçek katsayısı: ${f.k.toStringAsFixed(3)}'),
@@ -223,6 +240,10 @@ class _SetupState extends State<Setup> {
               onStepContinue: () => setState(() => step = (step + 1).clamp(0, steps.length - 1)),
               onStepCancel: () => setState(() => step = (step - 1).clamp(0, steps.length - 1)),
               steps: steps,
+              controlsBuilder: (_, d) => Row(children: [
+                TextButton(onPressed: d.onStepContinue, child: const Text('İleri')),
+                TextButton(onPressed: d.onStepCancel, child: const Text('Geri')),
+              ]),
             ),
           ]),
         );

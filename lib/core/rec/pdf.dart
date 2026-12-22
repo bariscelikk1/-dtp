@@ -83,6 +83,9 @@ Future<File> makePdf(RecRead r) async {
   final fl = (res['calib'] as Map?)?['floor'] as Map?;
   final w = (fl?['w'] as num?)?.toDouble() ?? 200;
   final d = (fl?['d'] as num?)?.toDouble() ?? 150;
+  final notes = (await (await Recs.ledger()).read())
+      .where((e) => e['kind'] == 'note' && e['id'] == res['id'])
+      .toList();
   final pts = log.where((e) => e.x != null && e.y != null).toList();
 
   doc.addPage(pw.MultiPage(
@@ -205,6 +208,12 @@ Future<File> makePdf(RecRead r) async {
         pw.Text('${_n(((e['t'] as num?) ?? 0) / 1000)} s — ${e['e']}', style: const pw.TextStyle(fontSize: 9)),
       if (((res['events'] as List?) ?? []).isEmpty) pw.Text('Olay yok.', style: const pw.TextStyle(fontSize: 9)),
       pw.SizedBox(height: 12),
+      if (notes.isNotEmpty) ...[
+        pw.Text('Jüri notları', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+        for (final n in notes) pw.Text('${n['ts']} — ${n['text']}', style: const pw.TextStyle(fontSize: 9)),
+        pw.SizedBox(height: 12),
+      ],
+      if (fl != null) pw.Text('Ölçek katsayısı: ${_n(fl['k'] as num?, 3)}', style: const pw.TextStyle(fontSize: 9)),
       pw.Text('Kayıt bütünlüğü', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
       for (final k in files.keys)
         pw.Text('$k SHA-256: ${files[k]}', style: const pw.TextStyle(fontSize: 7)),
