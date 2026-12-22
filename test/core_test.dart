@@ -28,8 +28,8 @@ class _FakeSrc implements TelSrc {
 }
 
 Smp smp(int t, P? p, {double yaw = 90, Mv mv = Mv.still, Dir dir = Dir.none,
-        bool chg = false, double tilt = 0}) =>
-    Smp(t: t, p: p, yaw: yaw, mv: mv, dir: dir, telOk: true, chg: chg, tilt: tilt, bat: 80);
+        bool chg = false, double tilt = 0, bool telOk = true}) =>
+    Smp(t: t, p: p, yaw: yaw, mv: mv, dir: dir, telOk: telOk, chg: chg, tilt: tilt, bat: 80);
 
 void main() {
   group('Homografi', () {
@@ -181,6 +181,26 @@ void main() {
       expect(run(5500).pass, isFalse);
     });
 
+    test('Telemetri erken koparsa statik denge kalır', () {
+      final j = Judge(Task.stat, Cfg());
+      var end = false;
+      for (var t = 0; !end; t += 100) {
+        end = j.feed(smp(t, const P(100, 50), telOk: t < 3000));
+      }
+      expect(j.finish('auto').pass, isFalse);
+    });
+
+    test('Kısa CHG darbesi şarj testini geçirmez', () {
+      final d = Dock(const P(100, 100), 90, 0);
+      final j = Judge(Task.sarj, Cfg(), dock: d);
+      for (var t = 0; t < 20000; t += 100) {
+        j.feed(smp(t, t < 1000 ? const P(100, 60) : const P(100, 100),
+            chg: t >= 500 && t < 700));
+      }
+      expect(j.finish('timeout').pass, isFalse);
+      expect(j.finish('manual').pass, isFalse);
+    });
+
     test('Görünürlük düşükse kanıt yetersiz', () {
       final j = Judge(Task.stat, Cfg());
       var end = false;
@@ -315,6 +335,10 @@ void main() {
       expect(await lg.verify(recs: Directory('${dir.path}/recs')), isNotNull);
 
       f.writeAsStringSync('t,x\n0,1\n');
+      final extra = Directory('${dir.path}/recs/b')..createSync();
+      File('${extra.path}/result.json').writeAsStringSync('{}');
+      expect(await lg.verify(recs: Directory('${dir.path}/recs')), isNotNull);
+      extra.deleteSync(recursive: true);
       final lines = File('${dir.path}/ledger.jsonl').readAsLinesSync();
       lines[0] = lines[0].replaceFirst('"test"', '"tset"');
       File('${dir.path}/ledger.jsonl').writeAsStringSync('${lines.join('\n')}\n');

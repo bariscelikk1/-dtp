@@ -171,7 +171,11 @@ class _SetupState extends State<Setup> {
               FilledButton(
                 onPressed: a == null || b == null
                     ? null
-                    : () => _say(st.setScale(a!, b!, _num(realC) ?? 100) ?? 'Ölçek kaydedildi ✓'),
+                    : () {
+                        final e = st.setScale(a!, b!, _num(realC) ?? 100);
+                        if (e == null) a = b = null; // eski noktalar yeni katsayıyla kullanılmasın
+                        _say(e ?? 'Ölçek kaydedildi ✓');
+                      },
                 child: const Text('Ölçeği hesapla'),
               ),
               if (f != null) Text('Ölçek katsayısı: ${f.k.toStringAsFixed(3)}'),
@@ -223,6 +227,10 @@ class _SetupState extends State<Setup> {
               onStepContinue: () => setState(() => step = (step + 1).clamp(0, steps.length - 1)),
               onStepCancel: () => setState(() => step = (step - 1).clamp(0, steps.length - 1)),
               steps: steps,
+              controlsBuilder: (_, d) => Row(children: [
+                TextButton(onPressed: d.onStepContinue, child: const Text('İleri')),
+                TextButton(onPressed: d.onStepCancel, child: const Text('Geri')),
+              ]),
             ),
           ]),
         );

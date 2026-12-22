@@ -160,6 +160,7 @@ class St extends ChangeNotifier {
           '3 numara 1\'in önünde olmalı.';
     }
     floor = f;
+    dock = null; // zemin değişti, eski şarj konumu geçersiz
     phoneMoved = false;
     _saveSetup();
     notifyListeners();
@@ -192,6 +193,7 @@ class St extends ChangeNotifier {
           'Mesafeyi ve işaretçi yerleşimini kontrol edin.';
     }
     f.k = k;
+    f.cal = true;
     _saveSetup();
     notifyListeners();
     return null;
@@ -253,6 +255,7 @@ class St extends ChangeNotifier {
     final seen = camSim || (robotMark != null && floor != null);
     return [
       ('Kurulum tamam', setupOk),
+      ('Ölçek kalibrasyonu yapıldı', camSim || floor?.cal == true),
       ('Robot işaretçisi görünüyor', seen),
       ('Robottan taze veri (< ${f1(cfg.gapS)} s)', hub.fresh),
       ('Robot dengede (|eğim| < 3°)', tl != null && tl.tilt.abs() < 3),

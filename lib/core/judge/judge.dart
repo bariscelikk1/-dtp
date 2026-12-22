@@ -87,7 +87,7 @@ class Judge {
 
   Judge(this.task, this.c, {this.want = Dir.fwd, this.dock});
 
-  int n = 0, nSeen = 0, tNow = 0;
+  int n = 0, nSeen = 0, nTel = 0, tNow = 0;
   P? p0, pLast;
   double? yaw0;
   double path = 0, drift = 0;
@@ -100,7 +100,7 @@ class Judge {
 
   // şarj / yerleşme
   int? runAt, arrAt, chgAt, okAt;
-  bool chgPrev = false;
+  bool chgPrev = false, charged = false; // charged: istasyonda şarj doğrulandı
 
   // bütünleşik
   int stage = 0; // 0 hedefe git, 1 hedefte bekle, 2 bölgeye gir, 3 yerleş, 4 şarj
@@ -134,6 +134,7 @@ class Judge {
   bool feed(Smp s) {
     n++;
     tNow = s.t;
+    if (s.telOk) nTel++;
     if (s.mv == Mv.fall) fell = true;
     if (s.p != null) {
       nSeen++;
@@ -151,6 +152,7 @@ class Judge {
     if (s.dir == want) wantSeen++;
     if (n == 1) chgPrev = s.chg;
     if (s.chg && !chgPrev) chgAt ??= s.t;
+    if (!s.chg && !charged) chgAt = null; // kısa darbe sayılmaz
     chgPrev = s.chg;
     if (fell) return true;
 
@@ -224,7 +226,8 @@ class Judge {
   bool _chgDone(Smp s) {
     if (s.chg && dockOk(s)) {
       okAt ??= s.t;
-      return s.t - okAt! >= c.chgOkS * 1000;
+      if (s.t - okAt! >= c.chgOkS * 1000) charged = true;
+      return charged;
     }
     okAt = null;
     return false;
@@ -247,6 +250,10 @@ class Judge {
     cr.add(Crit('izleme', 'Kamera izleme kanıtı', vis >= c.visMin,
         '%${(vis * 100).round()}', '≥ %${(c.visMin * 100).round()}',
         vis < c.visMin ? 'Kanıt yetersiz: işaretçi yeterince görülmedi' : ''));
+
+    final tel = n == 0 ? 0.0 : nTel / n;
+    cr.add(Crit('veri', 'Robot verisi sürekli', tel >= 0.9,
+        '%${(tel * 100).round()}', '≥ %90'));
 
     switch (task) {
       case Task.stat:
@@ -288,7 +295,7 @@ class Judge {
             '±${f1(c.dockPos)} cm, ±${f1(c.dockYaw)}°, eğim ±${f1(c.dockTilt)}°'));
         double? lag;
         if (arrAt != null && chgAt != null) lag = (chgAt! - arrAt!) / 1000;
-        final ok = arrAt != null && lag != null && lag <= c.chgWin;
+        final ok = charged && lag != null && lag.abs() <= c.chgWin;
         cr.add(Crit('sarj', 'Şarj başlangıcı', ok,
             lag != null ? '${f1(max(0, lag))} s sonra' : (chgAt == null ? 'Başlamadı' : 'Yerleşmeden önce'),
             '≤ ${f1(c.chgWin)} s',

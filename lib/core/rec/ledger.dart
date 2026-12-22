@@ -76,6 +76,15 @@ class Ledger {
         }
       }
     }
+    // zincirin sonu silinmiş ya da elle kayıt eklenmişse yakala
+    if (recs != null && await recs.exists()) {
+      final ids = {for (final e in all) if (e['kind'] == 'test') e['id']};
+      await for (final d in recs.list()) {
+        if (d is! Directory || !await File('${d.path}/result.json').exists()) continue;
+        final id = d.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        if (!ids.contains(id)) return 'Kayıt $id zincirde yok';
+      }
+    }
     return null;
   }
 }
