@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:cdtp_eval/core/ble/sim_tel.dart';
 import 'package:cdtp_eval/core/geo/hom.dart';
 import 'package:cdtp_eval/core/geo/trk.dart';
+import 'package:cdtp_eval/core/judge/judge.dart';
 import 'package:cdtp_eval/core/rec/rec.dart';
 import 'package:cdtp_eval/main.dart' as app;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
@@ -101,6 +103,7 @@ void main() {
     await tap('Teste geç');
     await till(() => st.trk.pos != null && st.trk.pos!.y > 90);
     expect(await still((y) => y < 50), isTrue);
+    await till(() => st.canStart(Task.yon), 10);
     await tap('Testi Başlat');
     await wait(4000);
     await t.drag(find.byType(Scrollable).first, const Offset(0, 1500));
@@ -119,13 +122,14 @@ void main() {
     debugPrint('SONUC gorunur=${r['metrics']['gorunur']}');
     debugPrint('SONUC olay=${jsonEncode(r['events'])}');
     final rec = (await Recs.byId('${r['id']}'))!;
+    final ext = (await getExternalStorageDirectory())!;
+    await rec.video.copy('${ext.path}/v.mp4');
+    await rec.log.copy('${ext.path}/log.csv');
+    await wait(4000);
     debugPrint('SONUC video=${await rec.video.exists() ? await rec.video.length() : -1} bayt');
     debugPrint('SONUC dogrula=${await Recs.check(rec.id)} ${await Recs.verify()}');
     await t.scrollUntilVisible(find.byTooltip('Oynat'), 200,
         scrollable: find.byType(Scrollable).first);
-    final ext = (await getExternalStorageDirectory())!;
-    await rec.video.copy('${ext.path}/v.mp4');
-    await rec.log.copy('${ext.path}/log.csv');
     await t.ensureVisible(find.byTooltip('Oynat'));
     await wait(500);
     await t.tap(find.byTooltip('Oynat'));
@@ -140,6 +144,28 @@ void main() {
     expect(await File(rec.video.path).length(), greaterThan(50000));
     await back();
     if (find.text('Geçmiş Testler').evaluate().isEmpty) await back();
+
+    // ---------- hemen bitirilen test kamerayı bozmasın ----------
+    await still((y) => y < 50);
+    await till(() => st.canStart(Task.yon), 20);
+    final f0 = st.start(Task.yon);
+    await wait(150);
+    await st.stop();
+    await f0;
+    await till(() => !st.busy, 20);
+    await wait(3000);
+    debugPrint('SONUC erken bitis=${st.lastRes?['verdict']} sure=${st.lastRes?['dur_s']} '
+        'takip=${st.robotMark != null} kamera=${st.cam.ready} fps=${st.fps}');
+    expect(st.robotMark, isNotNull);
+
+    // ---------- yatay tutuş: çizim yine üstüne otursun ----------
+    await tap('Kurulum');
+    await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft]);
+    await wait(4000);
+    await shot('08b_yatay');
+    await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    await wait(3000);
+    await back();
 
     // ---------- yedek mod ----------
     await till(() => st.trk.pos != null && st.trk.pos!.y > 90);
