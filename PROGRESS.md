@@ -158,3 +158,10 @@ kararlarının hiçbiri bu turda değiştirilmedi.
 - İkinci tur: veri kopması (> gapS) artık KALDI; ölçek/ön yön değişince şarj konumu silinir; kamera simülasyonu kendi şarj konumunu kullanır. Açık: zincir sonu + result.json birlikte silinirse ve sonradan eklenen video yakalanmıyor.
 - Üçüncü tur: çift başlatma, motor/arıza ve telefon kımıldaması ön koşulu, Ö5 oturumu geri yükleme, kamera izni/önizleme, kayıtta fazla dosya denetimi, PDF jüri notu ve ölçek, uygulama adı. Sanal Android’de statik denge simülasyonu GEÇTİ.
 - Şartnameden eksik: kamera üstünde kutu/yön oku/iz, geçmişte video ve grafik, işaretçisiz yedek mod, Ayarlar’da sim/gerçek anahtarı.
+
+## Kamera ve kutu (22.12.2026, akşam)
+- Eklendi: kamera bindirmesi, kutu takibi (ID 6), kayıt ayrıntısı, yedek mod, simülasyon ve tema ayarı.
+- Kritik düzeltme: camera 0.11 kayıt sırasında kare akışını kesiyordu; 0.12.2'ye geçildi, desteklemeyen telefonda video bırakılıp takip sürüyor.
+- Uçtan uca deneme `ekran` dalında: sanal Android kamerasına `tool/ekran/robot.mp4` verilir.
+- Açık: gerçek telefon ve gerçek robotla denenmedi; yatay tutuşta bindirme gerçek cihazda bakılmalı; robot `chg`/`bat` göndermiyor; zincirin sonu, kayıt klasörüyle birlikte tamamen silinirse yakalanamaz.
+- Jüri testinde komut eldivenden verilmeli (şartname §5.1: telefondan elle komut kabul edilmez).

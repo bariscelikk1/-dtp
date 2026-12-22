@@ -54,6 +54,16 @@
 | Jüri notu yalnız ek girdi, hükmü etkilemez | `lib/ui/result.dart` `_note`, `Ledger.add(kind:'note')` | Kod incelemesiyle doğrulandı. |
 | Kesintili kayıt "kaldı" olarak mühürlenir | `Recs.sealOrphans` | Kod incelemesiyle doğrulandı. |
 
+## 22 Aralık 2026 eklemeleri (şartname §5.2: taşınan eşyanın durumu hükme girer)
+
+| Madde | Nasıl doğrulanır | Durum |
+|---|---|---|
+| İlaç kutusu takibi (ID 6), kayarsa/kaybolursa KALDI | `Judge._box`, `docs/CDTP_Kutu_Isareti.pdf` | Birim testle ve sanal telefon kamerasıyla doğrulandı. Gerçek robotla doğrulanacak. |
+| Önizlemede robot kutusu, yön oku, iz | `lib/ui/cam.dart` | Sanal telefon kamerasıyla (dikey) doğrulandı. |
+| Kayıt sırasında takip sürer | `Cam.startRec`, `Cam.tryRec` | Sanal telefonda doğrulandı: 100 cm hareket 100,4 cm ölçüldü. |
+| Kayıt ayrıntısı: video, eğim/hız grafiği, doğrulama rozeti | `lib/ui/detail.dart`, `Ledger.check` | Sanal telefonda doğrulandı. |
+| Yedek mod (zemin işaretçisi yok) | `Floor.fromMarks` | Sanal telefonda 100 cm yerine 101,2 cm ölçüldü. |
+
 ## Ö5 — Bütünleşik görevin 4 bağımsız denemesi
 
 | Madde | Nasıl doğrulanır | Durum |

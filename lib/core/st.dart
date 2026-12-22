@@ -162,7 +162,7 @@ class St extends ChangeNotifier {
   }
 
   /// Kutu işaretçisi (ID 6) şu an görünüyor mu?
-  bool get boxSeen => camSim || (boxOff != null && clock.ms() - _boxAt <= 300);
+  bool get boxSeen => camSim || (boxOff != null && clock.ms() - _boxAt <= 700);
 
   Set<int> get seenIds => _live ? marks.map((m) => m.id).toSet() : {};
 
