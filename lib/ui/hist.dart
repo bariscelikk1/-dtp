@@ -19,6 +19,26 @@ class _HistState extends State<Hist> {
   late Future<List<RecRead>> f = Recs.all();
   _Filt filt = _Filt.hepsi;
   bool simDahil = true;
+  Map<String, String?>? chk; // kayıt → hata (null = sağlam)
+
+  @override
+  void initState() {
+    super.initState();
+    Recs.check().then((m) {
+      if (mounted) setState(() => chk = m);
+    }).catchError((Object _) {});
+  }
+
+  String _when(RecRead r) {
+    final t = DateTime.tryParse('${r.res['t0_utc']}')?.toLocal();
+    if (t == null) return r.id;
+    String n(int v) => v.toString().padLeft(2, '0');
+    return '${n(t.day)}.${n(t.month)}.${t.year} ${n(t.hour)}:${n(t.minute)}';
+  }
+
+  String _seal(RecRead r) => chk == null
+      ? 'Doğrulanıyor…'
+      : chk!.containsKey(r.id) && chk![r.id] == null ? '🔒 Kayıt sağlam' : '⚠ KAYIT BOZUK';
 
   List<RecRead> _apply(List<RecRead> l) => l.where((r) {
         final pass = r.res['verdict'] == 'gecti';
@@ -81,8 +101,10 @@ class _HistState extends State<Hist> {
                               '${r.res['task_ad'] ?? r.res['task'] ?? 'Test'}'
                               '${r.res['sim'] == true ? ' · SİMÜLASYON' : ''}'),
                           subtitle: Text(
-                              '${r.res['t0_utc'] ?? r.id} · ${pass ? 'GEÇTİ' : 'KALDI'}'
-                              '${r.res['end'] == 'kesintili' ? ' (kesintili)' : ''}'),
+                              '${_when(r)} · ${pass ? 'GEÇTİ' : 'KALDI'}'
+                              '${r.res['end'] == 'kesintili' ? ' (kesintili)' : ''}'
+                              '${r.res['approx'] == true ? ' · yaklaşık' : ''}\n${_seal(r)}'),
+                          isThreeLine: true,
                           trailing: IconButton(
                             icon: const Icon(Icons.ios_share),
                             tooltip: 'Paylaş',

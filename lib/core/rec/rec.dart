@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path_provider/path_provider.dart';
 
@@ -16,7 +17,7 @@ class RecWrite {
   RecWrite._(this.dir, this.id);
 
   static const cols =
-      't_ms,wall_iso,tel_ok,bat,chg,tilt,x_cm,y_cm,yaw_deg,mv,dir,net_cm,evt';
+      't_ms,wall_iso,tel_ok,bat,chg,tilt,x_cm,y_cm,yaw_deg,mv,dir,net_cm,kutu_x,kutu_y,evt';
 
   static Future<RecWrite> open(String id) async {
     final root = await Recs.root();
@@ -43,6 +44,8 @@ class RecWrite {
       s.mv.name,
       s.dir.name,
       net.toStringAsFixed(1),
+      n(s.box?.x),
+      n(s.box?.y),
       evt.replaceAll(',', ';'),
     ].join(','));
   }
@@ -99,6 +102,29 @@ class Recs {
     final d = await getApplicationDocumentsDirectory();
     return Ledger(File('${d.path}/ledger.jsonl'));
   }
+
+  /// Tüm kayıtları doğrular; ayrı isolate'ta, arayüz donmaz.
+  static Future<String?> verify() async {
+    final d = (await getApplicationDocumentsDirectory()).path;
+    return _verify(d);
+  }
+
+  static Future<String?> _verify(String d) => Isolate.run(() async {
+        try {
+          return await Ledger(File('$d/ledger.jsonl')).verify(recs: Directory('$d/records'));
+        } catch (e) {
+          return 'Zincir okunamadı: $e';
+        }
+      });
+
+  /// Kayıt başına durum: kimlik → null (sağlam) ya da hata.
+  static Future<Map<String, String?>> check([String? only]) async {
+    final d = (await getApplicationDocumentsDirectory()).path;
+    return _check(d, only);
+  }
+
+  static Future<Map<String, String?>> _check(String d, String? only) => Isolate.run(
+      () => Ledger(File('$d/ledger.jsonl')).check(Directory('$d/records'), only: only));
 
   static Future<RecRead?> byId(String id) async {
     for (final r in await all()) {

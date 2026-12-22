@@ -36,6 +36,23 @@ Future<List<LogRow>> readLog(File f) async {
   return out;
 }
 
+/// Logdan hız (cm/s): gürültüyü bastırmak için 0,6 s'lik pencere farkı.
+List<(double, double)> speeds(List<LogRow> log) {
+  final l = log.where((e) => e.x != null && e.y != null).toList();
+  final out = <(double, double)>[];
+  var j = 0;
+  for (var i = 0; i < l.length; i++) {
+    while (l[i].t - l[j].t > 0.65) {
+      j++;
+    }
+    final dt = l[i].t - l[j].t;
+    if (dt < 0.3) continue;
+    final dx = l[i].x! - l[j].x!, dy = l[i].y! - l[j].y!;
+    out.add((l[i].t, sqrt(dx * dx + dy * dy) / dt));
+  }
+  return out;
+}
+
 String _n(num? v, [int d = 1]) => v == null ? '—' : v.toStringAsFixed(d).replaceAll('.', ',');
 
 Future<pw.ThemeData> _theme() async {
@@ -82,7 +99,7 @@ Future<File> makePdf(RecRead r) async {
   final files = (res['files'] as Map?) ?? {};
   final fl = (res['calib'] as Map?)?['floor'] as Map?;
   final w = (fl?['w'] as num?)?.toDouble() ?? 200;
-  final d = (fl?['d'] as num?)?.toDouble() ?? 150;
+  final d = (fl?['d'] as num?)?.toDouble() ?? 170;
   final notes = (await (await Recs.ledger()).read())
       .where((e) => e['kind'] == 'note' && e['id'] == res['id'])
       .toList();
@@ -108,6 +125,9 @@ Future<File> makePdf(RecRead r) async {
             pw.Text('Süre: ${_n(res['dur_s'] as num?)} s (±2 s tolerans)'),
             pw.Text('Bitiş: ${{'manual': 'Elle', 'auto': 'Otomatik', 'timeout': 'Süre doldu', 'kesintili': 'Kesintili'}[res['end']] ?? res['end']}'),
             pw.Text('Gerekçe: ${res['why'] ?? ''}'),
+            if (res['approx'] == true)
+              pw.Text('YAKLAŞIK ÖLÇÜM: yedek mod, zemin işaretçisi kullanılmadı',
+                  style: const pw.TextStyle(fontWeight: pw.FontWeight.bold)),
           ]),
         ),
         pw.Container(
@@ -127,7 +147,8 @@ Future<File> makePdf(RecRead r) async {
         data: [
           for (final c in crit)
             ['${c['ad']}', '${c['deger']}', '${c['esik']}', c['ok'] == true ? '✓' : '✗'],
-          ['Kutu durumu', 'Otomatik doğrulanmadı', 'Jüri gözlemi', '—'],
+          if (!crit.any((c) => c['key'] == 'kutu'))
+            ['Kutu durumu', 'Otomatik doğrulanmadı', 'Jüri gözlemi', '—'],
         ],
         headerStyle: const pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.white),
         headerDecoration: const pw.BoxDecoration(color: _navy),
@@ -222,7 +243,7 @@ Future<File> makePdf(RecRead r) async {
       pw.Text('Sınırlamalar', style: const pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)),
       pw.Text(
           '• Telemetri 1 Hz; şarj başlangıç anı ±1 s belirsizdir.\n'
-          '• Kutu durumu ve "insan müdahalesi olmadan" şartı jüri gözlemidir.\n'
+          '• Kutu, üzerindeki işaretçi (ID 6) görünüyorsa izlenir; yoksa jüri gözlemidir. "İnsan müdahalesi olmadan" şartı her zaman jüri gözlemidir.\n'
           '• Karma zinciri değişikliği tespit eder; mutlak güvenlik garantisi değildir.\n'
           '• Zaman bilgisi telefon saatine dayanır.',
           style: const pw.TextStyle(fontSize: 9)),

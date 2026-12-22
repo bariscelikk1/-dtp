@@ -1,51 +1,11 @@
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/geo/hom.dart';
 import '../core/judge/judge.dart' show f1;
 import '../main.dart';
+import 'cam.dart';
 import 'kit.dart';
-
-/// Canlı kamera önizlemesi (kurulum ve test ekranlarında).
-class CamView extends StatelessWidget {
-  const CamView({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final c = st.cam.ctl;
-    if (st.camSim) {
-      return Container(
-        height: 200,
-        alignment: Alignment.center,
-        color: Colors.black12,
-        child: const Text('Kamera simülasyonu açık'),
-      );
-    }
-    if (c == null || !st.cam.ready) {
-      return Container(
-        height: 200,
-        alignment: Alignment.center,
-        color: Colors.black12,
-        child: Text(st.camErr ?? 'Kamera hazırlanıyor…', textAlign: TextAlign.center),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: ConstrainedBox(
-        // dikey tutuşta önizleme ekranı kaplamasın
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.45),
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: MediaQuery.orientationOf(context) == Orientation.portrait
-                ? 1 / c.value.aspectRatio
-                : c.value.aspectRatio,
-            child: CameraPreview(c),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class Setup extends StatefulWidget {
   const Setup({super.key});
@@ -83,8 +43,22 @@ class _SetupState extends State<Setup> {
     st.startFloor();
     await Future.delayed(const Duration(seconds: 3));
     final e = st.makeFloor(w, d);
+    if (!mounted) return;
     setState(() => busy = false);
     _say(e ?? 'Zemin kuruldu ✓');
+    if (e == null) setState(() => step = 2);
+  }
+
+  /// Yedek mod: robot 10 s gezdirilirken düzlem ölçülür.
+  Future<void> _approx() async {
+    setState(() => busy = true);
+    st.startFloor();
+    _say('Robotu şimdi alanda ileri ve yana gezdirin…');
+    await Future.delayed(const Duration(seconds: 10));
+    final e = st.makeApprox();
+    if (!mounted) return;
+    setState(() => busy = false);
+    _say(e ?? 'Yedek mod kuruldu ✓ (yaklaşık ölçüm)');
     if (e == null) setState(() => step = 2);
   }
 
@@ -114,6 +88,7 @@ class _SetupState extends State<Setup> {
               Wrap(spacing: 6, children: [
                 for (final i in [1, 2, 3, 4]) Tag('ID $i', ids.contains(i) ? true : false),
                 Tag('Robot (ID 0)', st.robotMark != null ? true : false),
+                Tag('Kutu (ID 6)', st.boxSeen ? true : null),
                 Tag('${st.fps} fps', st.fps >= 15 ? true : null),
               ]),
               SwitchListTile(
@@ -121,7 +96,7 @@ class _SetupState extends State<Setup> {
                 title: const Text('Kamera simülasyonu (işaretçisiz geliştirme)'),
                 subtitle: const Text('Sahte robot hareketi üretir. Kayıtlar SİMÜLASYON olarak işaretlenir.'),
                 value: st.camSim,
-                onChanged: (v) => setState(() => st.camSim = v),
+                onChanged: st.busy ? null : st.setCamSim,
               ),
             ]),
           ),
@@ -142,14 +117,24 @@ class _SetupState extends State<Setup> {
                 onPressed: busy ? null : _floor,
                 child: Text(busy ? 'Ölçülüyor (3 s)…' : 'İşaretçileri ölç ve kur'),
               ),
-              if (f != null) Text('Kurulu: ${f1(f.w)} × ${f1(f.d)} cm'),
+              if (f != null)
+                Text(f.approx ? 'Kurulu: yedek mod (yaklaşık ölçüm)' : 'Kurulu: ${f1(f.w)} × ${f1(f.d)} cm'),
+              const Divider(height: 24),
+              const Text('Yere işaretçi yapıştırılamıyorsa YEDEK MOD: düğmeye basın ve 10 s boyunca robotu '
+                  'test alanında en az 50 cm ileri ve yana gezdirin. Daha az hassastır; sonuçlara '
+                  '"yaklaşık ölçüm" yazılır. Telefonun kımıldadığı bu modda anlaşılamaz.'),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: busy ? null : _approx,
+                child: Text(busy ? 'Ölçülüyor…' : 'Yedek modu kur (10 s)'),
+              ),
             ]),
           ),
           Step(
             title: const Text('Robot ön yönü'),
             content: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Robotu alanın ortasına, önü ID 3–4 tarafına (ileri) bakacak şekilde koyun. '
-                  'Aşağıdan, ölçülen açı ≈ 90° olacak seçeneği seçin.'),
+              const Text('Kameradaki sarı ok robotun ÖNÜNÜ gösterene kadar seçeneği değiştirin. '
+                  '(Zemin işaretçileriyle: robotun önü ID 3–4 tarafına bakıyorsa açı ≈ 90° olur.)'),
               const SizedBox(height: 8),
               SegmentedButton<int>(
                 segments: const [
@@ -167,7 +152,7 @@ class _SetupState extends State<Setup> {
             ]),
           ),
           Step(
-            title: const Text('Ölçek kalibrasyonu (zorunlu)'),
+            title: Text('Ölçek kalibrasyonu (${f?.approx == true ? 'önerilir' : 'zorunlu'})'),
             content: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Robot işaretçisi yerden yüksekte olduğu için kamera mesafeyi büyük ölçer. '
                   'Yere metreyle iki nokta işaretleyin (ör. 100 cm). Robotu önce A\'ya koyup kaydedin, '

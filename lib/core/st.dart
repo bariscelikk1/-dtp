@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ChangeNotifier, ThemeMode, ValueNotifier;
 import 'package:path_provider/path_provider.dart';
 
 import 'ble/sim_tel.dart';
@@ -30,15 +30,25 @@ class St extends ChangeNotifier {
   Floor? floor;
   Dock? dock;
   bool camSim = false; // kamera yerine sahte robot hareketi
+  final mode = ValueNotifier(ThemeMode.system); // tema
+
+  /// Simülasyonda çizim için sahte kamera (1280x720, eğik bakış).
+  static final simFloor = Floor.fromCenters(const {
+    1: P(240, 660), 2: P(1040, 660), 3: P(380, 110), 4: P(900, 110),
+  }, 200, 170);
 
   // --- Canlı algılama ---
   List<Marker> marks = [];
+  double fw = 1280, fh = 720; // son karenin boyutu
+  P? boxOff; // kutunun robota göre yeri (cm)
+  int _boxAt = 0;
   int fps = 0, _fn = 0, _ft = 0;
   bool phoneMoved = false;
   String? camErr;
 
   // kurulum toplama
   final _floorBuf = <int, List<P>>{};
+  final _markBuf = <List<P>>[];
   bool collecting = false;
   final _robotBuf = <(P, double)>[];
   int _robotAt = 0, _moved = 0;
@@ -67,7 +77,11 @@ class St extends ChangeNotifier {
     try {
       await det.start();
       det.out.listen((e) => _onMarks(e.$1, e.$2));
-      cam.onFrame = (f) => det.push(f);
+      cam.onFrame = (f) {
+        fw = f.w.toDouble();
+        fh = f.h.toDouble();
+        det.push(f);
+      };
     } catch (e) {
       camErr = 'Kamera başlatılamadı: $e';
     }
@@ -90,11 +104,43 @@ class St extends ChangeNotifier {
 
   // ---------------- Telemetri ----------------
 
+  // Test sürerken kaynak değiştirilemez (sim/gerçek karışmasın).
+  bool get busy => run != null || starting;
+
   Future<void> useSim(Scn s) async {
-    await hub.use(SimTel(s));
+    if (!busy) await hub.use(SimTel(s));
   }
 
-  Future<void> useSrc(TelSrc s) async => hub.use(s);
+  Future<void> useSrc(TelSrc s) async => busy ? s.stop() : hub.use(s);
+
+  bool get simOn => hub.sim && camSim;
+
+  /// Tek anahtar: robot verisi ve kamera birlikte simülasyon / gerçek.
+  Future<void> setSim(bool v) async {
+    if (busy) return;
+    setCamSim(v);
+    if (v) {
+      await useSim(Scn.normal);
+    } else if (hub.sim) {
+      await hub.drop();
+    }
+    notifyListeners();
+  }
+
+  void setCamSim(bool v) {
+    if (busy) return;
+    camSim = v;
+    marks = [];
+    boxOff = null;
+    trail.clear();
+    trk = Trk(cfg);
+    notifyListeners();
+  }
+
+  void setMode(ThemeMode m) {
+    mode.value = m;
+    _saveSetup();
+  }
 
   // ---------------- Kamera / işaretçi ----------------
 
@@ -107,6 +153,9 @@ class St extends ChangeNotifier {
     }
     return null;
   }
+
+  /// Kutu işaretçisi (ID 6) şu an görünüyor mu?
+  bool get boxSeen => camSim || (boxOff != null && clock.ms() - _boxAt <= 300);
 
   Set<int> get seenIds => marks.map((m) => m.id).toSet();
 
@@ -123,9 +172,10 @@ class St extends ChangeNotifier {
       for (final m in ms) {
         if (m.id >= 1 && m.id <= 4) (_floorBuf[m.id] ??= []).add(m.mid);
       }
+      if (robotMark != null) _markBuf.add(robotMark!.c);
     }
     final f = floor;
-    if (f != null) {
+    if (f != null && !f.approx) {
       // telefon kımıldadı mı? (yerdeki işaretçiler beklenen yerde mi)
       final exp = {1: const P(0, 0), 2: P(f.w, 0), 3: P(0, f.d), 4: P(f.w, f.d)};
       final seen = ms.where((m) => exp[m.id] != null);
@@ -146,6 +196,12 @@ class St extends ChangeNotifier {
       _robotAt = t;
       _robotBuf.add((p, y));
       if (_robotBuf.length > 30) _robotBuf.removeAt(0);
+      for (final m in ms.where((m) => m.id == 6)) {
+        // robotla birlikte dönsün diye robot çerçevesine çevrilir
+        final v = f.at(m.mid) - p, a = -y * pi / 180;
+        boxOff = P(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a));
+        _boxAt = t;
+      }
     } else {
       trk.feed(t, null, null);
     }
@@ -156,6 +212,7 @@ class St extends ChangeNotifier {
 
   void startFloor() {
     _floorBuf.clear();
+    _markBuf.clear();
     collecting = true;
     notifyListeners();
   }
@@ -163,31 +220,54 @@ class St extends ChangeNotifier {
   /// 30 kare medyanı ile zemin işaretçilerini sabitler.
   String? makeFloor(double w, double d) {
     collecting = false;
+    if (busy) return 'Test sürüyor';
     for (final id in [1, 2, 3, 4]) {
       if ((_floorBuf[id]?.length ?? 0) < 10) {
         return 'ID $id yeterince görülmedi. Dört köşe işaretçisi de görüntüde olmalı.';
       }
     }
-    P med(List<P> l) {
-      final xs = l.map((e) => e.x).toList()..sort();
-      final ys = l.map((e) => e.y).toList()..sort();
-      return P(xs[xs.length ~/ 2], ys[ys.length ~/ 2]);
-    }
-
-    final px = {for (final id in [1, 2, 3, 4]) id: med(_floorBuf[id]!)};
+    final px = {for (final id in [1, 2, 3, 4]) id: _med(_floorBuf[id]!)};
     final f = Floor.fromCenters(px, w, d);
     if (f.mirrored) {
       return 'İşaretçi yerleşimi ters: 1 ve 2 arka kenarda, 2 numara 1\'in sağında, '
           '3 numara 1\'in önünde olmalı.';
     }
+    _setFloor(f);
+    return null;
+  }
+
+  static P _med(List<P> l) {
+    final xs = l.map((e) => e.x).toList()..sort();
+    final ys = l.map((e) => e.y).toList()..sort();
+    return P(xs[xs.length ~/ 2], ys[ys.length ~/ 2]);
+  }
+
+  /// Yedek mod: zemin işaretçisi olmadan, robot işaretçisinin boyutundan.
+  String? makeApprox() {
+    collecting = false;
+    if (busy) return 'Test sürüyor';
+    if (_markBuf.length < 30) return 'Robot işaretçisi (ID 0) yeterince görülmedi.';
+    try {
+      final f = Floor.fromMarks(_markBuf, fw, fh, cfg.robotMark, cfg.foc);
+      if (f == null) return 'Robot az gezdi. Ölçüm sürerken en az 50 cm ileri ve yana götürün.';
+      if (f.h.any((x) => !x.isFinite)) throw StateError('ölçüm');
+      _setFloor(f);
+    } catch (_) {
+      return 'İşaretçi düzgün ölçülemedi, tekrar deneyin.';
+    }
+    return null;
+  }
+
+  void _setFloor(Floor f) {
     floor = f;
+    boxOff = null;
+    trk = Trk(cfg);
     dock = null; // zemin değişti, eski şarj konumu geçersiz
     phoneMoved = false;
     _moved = 0;
     _robotBuf.clear();
     _saveSetup();
     notifyListeners();
-    return null;
   }
 
   /// Son karelerdeki robot konumu ortalaması (kalibrasyon için).
@@ -207,11 +287,12 @@ class St extends ChangeNotifier {
   /// Ölçek kalibrasyonu: A ve B noktaları arası gerçek [real] cm.
   String? setScale(P a, P b, double real) {
     final f = floor;
+    if (busy) return 'Test sürüyor';
     if (f == null) return 'Önce zemin kurulumu yapılmalı';
     final m = (b - a).len;
     if (m < 20) return 'İki nokta birbirine çok yakın';
     final k = f.k * real / m;
-    if (k < 0.6 || k > 1.1) {
+    if (k < 0.6 || k > (f.approx ? 1.6 : 1.1)) {
       return 'Ölçek katsayısı beklenmedik (${k.toStringAsFixed(3)}). '
           'Mesafeyi ve işaretçi yerleşimini kontrol edin.';
     }
@@ -225,6 +306,7 @@ class St extends ChangeNotifier {
   }
 
   void setFront(int deg) {
+    if (busy) return;
     if (floor?.front != deg) dock = null; // yön değişti, yeniden öğretilmeli
     floor?.front = deg;
     _robotBuf.clear();
@@ -234,6 +316,7 @@ class St extends ChangeNotifier {
 
   /// Robot istasyondayken (şarj oluyorken) konumunu öğretir.
   String? teachDock() {
+    if (busy) return 'Test sürüyor';
     final a = robotAvg();
     final t = hub.last;
     if (a == null || clock.ms() - _robotAt > 500) return 'Robot işaretçisi görülmüyor';
@@ -256,6 +339,7 @@ class St extends ChangeNotifier {
     await f.writeAsString(jsonEncode({
       'floor': floor?.toJson(),
       'dock': dock?.toJson(),
+      'tema': mode.value.name,
     }));
   }
 
@@ -266,11 +350,13 @@ class St extends ChangeNotifier {
       final j = jsonDecode(await f.readAsString());
       if (j['floor'] != null) floor = Floor.fromJson(j['floor']);
       if (j['dock'] != null) dock = Dock.fromJson(j['dock']);
+      mode.value = ThemeMode.values.asNameMap()[j['tema']] ?? ThemeMode.system;
     } catch (_) {}
   }
 
   Future<void> saveCfg() async {
     hub.gapS = cfg.gapS;
+    if (!busy) trk = Trk(cfg);
     await cfg.save();
     notifyListeners();
   }
@@ -282,7 +368,10 @@ class St extends ChangeNotifier {
     final seen = camSim || (robotMark != null && floor != null);
     return [
       ('Kurulum tamam', setupOk),
-      ('Ölçek kalibrasyonu yapıldı', camSim || floor?.cal == true),
+      if (floor?.approx == true && !camSim)
+        ('Yedek mod: ölçüm yaklaşık (kalibrasyon önerilir)', true)
+      else
+        ('Ölçek kalibrasyonu yapıldı', camSim || floor?.cal == true),
       ('Robot işaretçisi görünüyor', seen),
       ('Telefon kımıldamadı (kımıldadıysa zemini yeniden kur)', camSim || !phoneMoved),
       ('Robotta arıza yok', tl?.mode != 'fault'),
@@ -397,6 +486,9 @@ class Run {
       chg: tl?.chg ?? false,
       tilt: tl?.tilt ?? 0,
       bat: tl?.bat,
+      box: st.camSim
+          ? const P(0, 0)
+          : (vis && st.boxSeen ? st.boxOff : null),
     );
     if (s.p != null && (st.trail.isEmpty || (st.trail.last - s.p!).len > 1)) {
       st.trail.add(s.p!);
@@ -460,6 +552,7 @@ class Run {
       'task_ad': taskTr[task],
       'sim': sim,
       'src': st.camSim ? 'sim_kamera' : 'canli',
+      'approx': !st.camSim && st.floor?.approx == true,
       't0_utc': wall0.toIso8601String(),
       't1_utc': DateTime.now().toUtc().toIso8601String(),
       'dur_s': el / 1000,
@@ -478,7 +571,7 @@ class Run {
       'events': events,
       'cfg': c.toJson(),
       'cfg_hash': c.hash(),
-      'calib': {'floor': st.floor?.toJson(), 'dock': st.dock?.toJson()},
+      'calib': {'floor': st.camSim ? null : st.floor?.toJson(), 'dock': st.dock?.toJson()},
       'device': {'os': Platform.operatingSystem, 'osv': Platform.operatingSystemVersion},
       'app': '0.1.0',
       if (task == Task.but && st.useO5 && st.o5 != null) 'o5': {'sid': st.o5!.sid, 'no': st.o5!.ids.indexOf(w.id) + 1},

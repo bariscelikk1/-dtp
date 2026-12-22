@@ -156,3 +156,5 @@ kararlarının hiçbiri bu turda değiştirilmedi.
 - Düzeltildi: telemetri kopunca ve kısa CHG darbesinde artık GEÇTİ yok; ölçek kalibrasyonu zorunlu; kamera kaydı hatası takibi durdurmuyor; zincirde olmayan kayıt yakalanıyor; BLE izin akışı (cihazda denenmedi).
 - Açık: APK imza anahtarı her derlemede değişiyor.
 - İkinci tur: veri kopması (> gapS) artık KALDI; ölçek/ön yön değişince şarj konumu silinir; kamera simülasyonu kendi şarj konumunu kullanır. Açık: zincir sonu + result.json birlikte silinirse ve sonradan eklenen video yakalanmıyor.
+- Üçüncü tur: çift başlatma, motor/arıza ve telefon kımıldaması ön koşulu, Ö5 oturumu geri yükleme, kamera izni/önizleme, kayıtta fazla dosya denetimi, PDF jüri notu ve ölçek, uygulama adı. Sanal Android’de statik denge simülasyonu GEÇTİ.
+- Şartnameden eksik: kamera üstünde kutu/yön oku/iz, geçmişte video ve grafik, işaretçisiz yedek mod, Ayarlar’da sim/gerçek anahtarı.

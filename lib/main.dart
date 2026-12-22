@@ -17,11 +17,15 @@ class App extends StatelessWidget {
   const App({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: st.mode,
+        builder: (_, m, __) => MaterialApp(
         title: 'ÇDTP Değerlendirici',
         debugShowCheckedModeBanner: false,
         theme: theme(Brightness.light),
         darkTheme: theme(Brightness.dark),
+        themeMode: m,
         home: const Home(),
+        ),
       );
 }

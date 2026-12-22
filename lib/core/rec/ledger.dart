@@ -56,6 +56,56 @@ class Ledger {
     return e;
   }
 
+  /// Tek kaydın dosyaları mühürlendiği gibi mi?
+  static Future<String?> _files(Map<String, dynamic> e, Directory recs) async {
+    final files = (e['files'] as Map).cast<String, String>();
+    final dir = Directory('${recs.path}/${e['id']}');
+    if (await dir.exists()) {
+      await for (final x in dir.list()) {
+        final name = x.uri.pathSegments.where((s) => s.isNotEmpty).last;
+        if (!files.containsKey(name) && !name.endsWith('.pdf')) {
+          return 'Kayıt ${e['id']}: $name sonradan eklenmiş';
+        }
+      }
+    }
+    for (final kv in files.entries) {
+      final f = File('${recs.path}/${e['id']}/${kv.key}');
+      if (!await f.exists()) return 'Kayıt ${e['id']}: ${kv.key} yok';
+      if (await fileSha(f) != kv.value) {
+        return 'Kayıt ${e['id']}: ${kv.key} değiştirilmiş';
+      }
+    }
+    return null;
+  }
+
+  /// Kayıt başına doğrulama: kimlik → null (sağlam) ya da hata.
+  /// Zincir bozuksa hiçbir kayda "sağlam" denmez.
+  Future<Map<String, String?>> check(Directory recs, {String? only}) async {
+    final out = <String, String?>{};
+    if (!await recs.exists()) return out;
+    String? bad;
+    var all = <Map<String, dynamic>>[];
+    try {
+      all = await read();
+      bad = await verify();
+    } catch (_) {
+      bad = 'Zincir okunamadı';
+    }
+    final by = {for (final e in all) if (e['kind'] == 'test') e['id']: e};
+    await for (final d in recs.list()) {
+      if (d is! Directory) continue;
+      final id = d.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      if (only != null && id != only) continue;
+      final e = by[id];
+      try {
+        out[id] = bad ?? (e == null ? 'Kayıt zincirde yok' : await _files(e, recs));
+      } catch (_) {
+        out[id] = 'Kayıt okunamadı';
+      }
+    }
+    return out;
+  }
+
   /// Zinciri ve (verilirse) kayıt dosyalarını doğrular.
   /// Dönüş: null = sağlam; aksi halde bozuk halkanın açıklaması.
   Future<String?> verify({Directory? recs}) async {
@@ -66,23 +116,8 @@ class Ledger {
       if (hashOf(e) != e['hash']) return 'Halka ${e['n']}: içerik değişmiş';
       prev = e['hash'] as String;
       if (recs != null && e['kind'] == 'test') {
-        final files = (e['files'] as Map).cast<String, String>();
-        final dir = Directory('${recs.path}/${e['id']}');
-        if (await dir.exists()) {
-          await for (final x in dir.list()) {
-            final name = x.uri.pathSegments.where((s) => s.isNotEmpty).last;
-            if (!files.containsKey(name) && !name.endsWith('.pdf')) {
-              return 'Kayıt ${e['id']}: $name sonradan eklenmiş';
-            }
-          }
-        }
-        for (final kv in files.entries) {
-          final f = File('${recs.path}/${e['id']}/${kv.key}');
-          if (!await f.exists()) return 'Kayıt ${e['id']}: ${kv.key} yok';
-          if (await fileSha(f) != kv.value) {
-            return 'Kayıt ${e['id']}: ${kv.key} değiştirilmiş';
-          }
-        }
+        final x = await _files(e, recs);
+        if (x != null) return x;
       }
     }
     // zincirin sonu silinmiş ya da elle kayıt eklenmişse yakala

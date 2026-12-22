@@ -28,8 +28,8 @@ class _FakeSrc implements TelSrc {
 }
 
 Smp smp(int t, P? p, {double yaw = 90, Mv mv = Mv.still, Dir dir = Dir.none,
-        bool chg = false, double tilt = 0, bool telOk = true}) =>
-    Smp(t: t, p: p, yaw: yaw, mv: mv, dir: dir, telOk: telOk, chg: chg, tilt: tilt, bat: 80);
+        bool chg = false, double tilt = 0, bool telOk = true, P? box}) =>
+    Smp(t: t, p: p, yaw: yaw, mv: mv, dir: dir, telOk: telOk, chg: chg, tilt: tilt, bat: 80, box: box);
 
 void main() {
   group('Homografi', () {
@@ -47,6 +47,71 @@ void main() {
       final c = center([const P(0, 0), const P(2, 0), const P(2, 2), const P(0, 2)]);
       expect(c.x, closeTo(1, 1e-9));
       expect(c.y, closeTo(1, 1e-9));
+    });
+  });
+
+  group('Yedek mod ve bindirme', () {
+    test('Robot gezdirilince mesafe %3 içinde, toPx ters dönüşüm', () {
+      const fw = 1280.0, fh = 720.0, ht = 135.0;
+      final f0 = 0.78 * fw, th = 30 * pi / 180; // gerçek odak varsayımdan farklı
+      P px(P w) {
+        final y = w.y + ht * tan(th);
+        final zc = y * sin(th) + ht * cos(th), yc = -(y * cos(th) - ht * sin(th));
+        return P(fw / 2 + f0 * w.x / zc, fh / 2 + f0 * yc / zc);
+      }
+
+      List<P> mk(P c) => [
+            for (final q in const [P(-4, 4), P(4, 4), P(4, -4), P(-4, -4)]) px(c + q)
+          ];
+      final ms = [
+        for (var i = 0; i < 60; i++)
+          mk(i < 30 ? P(-45.0 + 3 * i, -20) : P(45, -20 + (i - 30) * 2.0))
+      ];
+      final f = Floor.fromMarks(ms, fw, fh, 8, 0.75)!;
+      expect(f.approx, isTrue);
+      final (a, y) = f.robot(mk(const P(-50, 0)));
+      final (b, _) = f.robot(mk(const P(50, 0)));
+      expect((b - a).len, closeTo(100, 3));
+      expect(y.abs(), lessThan(3)); // eksen ilk işaretçiyle aynı yönde
+      expect((f.toPx(b) - center(mk(const P(50, 0)))).len, lessThan(1e-6));
+      expect(Floor.fromMarks(ms.sublist(0, 5), fw, fh, 8, 0.75), isNull);
+      expect(Floor.fromJson(f.toJson()).approx, isTrue);
+    });
+
+    test('turn: 90° saat yönü', () {
+      final p = turn(const P(10, 20), 1280, 720, 90);
+      expect((p.x, p.y), (700, 10));
+      expect(turn(p, 720, 1280, 270).x, 10);
+    });
+  });
+
+  group('Kutu', () {
+    Res go(P? Function(int t) box) {
+      final j = Judge(Task.stat, Cfg());
+      var end = false;
+      for (var t = 0; !end; t += 100) {
+        end = j.feed(smp(t, const P(100, 50), box: box(t)));
+      }
+      return j.finish('auto');
+    }
+
+    test('Yerinde duran kutu geçer', () {
+      final r = go((t) => P(2 + (t % 200) / 200, 1));
+      expect(r.pass, isTrue);
+      expect(r.crit.any((c) => c.key == 'kutu'), isTrue);
+    });
+    test('Kayan veya görünmez olan kutu kalır', () {
+      expect(go((t) => t < 10000 ? P.zero : const P(20, 0)).pass, isFalse);
+      expect(go((t) => t < 10000 ? P.zero : null).pass, isFalse);
+    });
+    test('Kısa görünmezlik ve tek hatalı kare kutuyu düşürmez', () {
+      expect(go((t) => t > 9000 && t < 11000 ? null : P.zero).pass, isTrue);
+      expect(go((t) => t == 9000 ? const P(30, 0) : P.zero).pass, isTrue);
+    });
+    test('Kutu işaretçisi yoksa ölçüt eklenmez', () {
+      final r = go((_) => null);
+      expect(r.pass, isTrue);
+      expect(r.crit.any((c) => c.key == 'kutu'), isFalse);
     });
   });
 
@@ -339,8 +404,10 @@ void main() {
       await lg.add('test', 'a', {'log.csv': await fileSha(f)});
       await lg.add('note', 'a', {}, text: 'jüri notu');
       expect(await lg.verify(recs: Directory('${dir.path}/recs')), isNull);
+      expect(await lg.check(Directory('${dir.path}/recs')), {'a': null});
 
       f.writeAsStringSync('t,x\n0,2\n');
+      expect((await lg.check(Directory('${dir.path}/recs')))['a'], isNotNull);
       expect(await lg.verify(recs: Directory('${dir.path}/recs')), isNotNull);
 
       f.writeAsStringSync('t,x\n0,1\n');
