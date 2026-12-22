@@ -69,7 +69,7 @@ void main() {
 
     st.startFloor();
     await wait(3000);
-    expect(st.makeFloor(150, 120), isNull);
+    expect(st.makeFloor(90, 150), isNull);
     st.setFront(90);
     Future<bool> still(bool Function(double y) at) => till(() =>
         st.trk.pos != null && at(st.trk.pos!.y) && st.trk.mv == Mv.still, 40);
@@ -78,7 +78,7 @@ void main() {
       return st.robotAvg()!.$1;
     }
 
-    expect(await still((y) => y < 40), isTrue);
+    expect(await still((y) => y < 50), isTrue);
     var a = await avg();
     expect(await still((y) => y > 90), isTrue);
     var z = await avg();
@@ -93,9 +93,9 @@ void main() {
     await shot('04_gorev');
     await tap('Teste geç');
     await till(() => st.trk.pos != null && st.trk.pos!.y > 90);
-    expect(await still((y) => y < 40), isTrue);
+    expect(await still((y) => y < 50), isTrue);
     await tap('Testi Başlat');
-    await till(() => st.trk.pos != null && st.trk.pos!.y > 60, 30);
+    await till(() => st.trk.pos != null && st.trk.pos!.y > 70, 30);
     await t.drag(find.byType(Scrollable).first, const Offset(0, 1500));
     await shot('05_test_kamera');
     await till(() => st.run == null && !st.starting, 60);
@@ -124,7 +124,7 @@ void main() {
 
     // ---------- yedek mod ----------
     await till(() => st.trk.pos != null && st.trk.pos!.y > 90);
-    await still((y) => y < 40);
+    await still((y) => y < 50);
     st.startFloor();
     await wait(15000);
     final e = st.makeApprox();
