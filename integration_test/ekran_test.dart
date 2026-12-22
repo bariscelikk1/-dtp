@@ -9,6 +9,7 @@ import 'package:cdtp_eval/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
 
 // Sanal telefonun kamerası robot.mp4'ü gösterir: robot 17 s durur, 7 s'de
 // 100 cm ileri gider, 20 s durur; video başa sarar.
@@ -104,6 +105,8 @@ void main() {
     await wait(4000);
     await t.drag(find.byType(Scrollable).first, const Offset(0, 1500));
     await shot('05a_test_basi');
+    await wait(3000);
+    await shot('05b_test_basi');
     await till(() => st.trk.pos != null && st.trk.pos!.y > 70, 30);
     await t.drag(find.byType(Scrollable).first, const Offset(0, 1500));
     await shot('05_test_kamera');
@@ -120,8 +123,7 @@ void main() {
     debugPrint('SONUC dogrula=${await Recs.check(rec.id)} ${await Recs.verify()}');
     await t.scrollUntilVisible(find.byTooltip('Oynat'), 200,
         scrollable: find.byType(Scrollable).first);
-    final ext = Directory('/sdcard/Android/data/edu.ytu.cdtp.cdtp_eval/files');
-    await ext.create(recursive: true);
+    final ext = (await getExternalStorageDirectory())!;
     await rec.video.copy('${ext.path}/v.mp4');
     await rec.log.copy('${ext.path}/log.csv');
     await t.ensureVisible(find.byTooltip('Oynat'));
