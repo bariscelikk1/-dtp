@@ -86,6 +86,8 @@ void main() {
     expect(st.setScale(a, z, 100), isNull);
     debugPrint('SONUC k=${st.floor!.k} (beklenen 0,912)');
     await shot('03_kurulum_ok');
+    debugPrint('SONUC kayitta takip=${await st.cam.tryRec()}');
+    await wait(1500);
     await back();
 
     await tap('Test Başlat');
@@ -104,6 +106,7 @@ void main() {
     final r = st.lastRes!;
     debugPrint('SONUC hukum=${r['verdict']} ${r['why']} sim=${r['sim']} src=${r['src']}');
     debugPrint('SONUC olcut=${jsonEncode(r['crit'])}');
+    debugPrint('SONUC gorunur=${r['metrics']['gorunur']}');
     debugPrint('SONUC olay=${jsonEncode(r['events'])}');
     final rec = (await Recs.byId('${r['id']}'))!;
     debugPrint('SONUC video=${await rec.video.exists() ? await rec.video.length() : -1} bayt');
