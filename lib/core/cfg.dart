@@ -50,7 +50,8 @@ class Cfg {
   double visMin = 0.9; // izleme görünürlük oranı [AYAR]
   double markH = 15; // robot işaretçisi yüksekliği (cm) [AYAR]
   double robotMark = 8, floorMark = 7; // cm (EKİP)
-  double boxMax = 5; // cm, kutu bundan çok kayarsa düştü sayılır [AYAR]
+  double boxDh = 0; // cm, kutu işaretçisi robot işaretçisinden ne kadar yüksekte
+  double boxMax = 8; // cm, kutu bundan çok kayarsa düştü sayılır [AYAR]
   double boxLostS = 3; // s, kutu bu kadar görünmezse kanıt yok [AYAR]
   double foc = 0.75; // yedek mod: odak / uzun kenar [AYAR]
 
@@ -67,7 +68,7 @@ class Cfg {
         'waitGoal': waitGoal, 'zoneR': zoneR, 'zoneAng': zoneAng,
         'butTimeout': butTimeout, 'visMin': visMin, 'markH': markH,
         'robotMark': robotMark, 'floorMark': floorMark,
-        'boxMax': boxMax, 'boxLostS': boxLostS, 'foc': foc,
+        'boxMax': boxMax, 'boxDh': boxDh, 'boxLostS': boxLostS, 'foc': foc,
       };
 
   static Cfg fromJson(Map<String, dynamic> j) {
@@ -111,6 +112,7 @@ class Cfg {
     c.robotMark = d('robotMark', c.robotMark);
     c.floorMark = d('floorMark', c.floorMark);
     c.boxMax = d('boxMax', c.boxMax);
+    c.boxDh = d('boxDh', c.boxDh);
     c.boxLostS = d('boxLostS', c.boxLostS);
     c.foc = d('foc', c.foc);
     return c;

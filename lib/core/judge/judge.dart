@@ -45,6 +45,7 @@ class Smp {
   final double tilt;
   final int? bat;
   final P? box; // kutunun robota göre yeri (cm, robot çerçevesi)
+  final bool shook; // telefon kurulumdan sonra kımıldadı
   final bool camOk; // false: kayıt açılırken kamera kısa süre kare vermiyor
   Smp({
     required this.t,
@@ -58,6 +59,7 @@ class Smp {
     this.bat,
     this.box,
     this.camOk = true,
+    this.shook = false,
   });
 }
 
@@ -89,11 +91,12 @@ class Judge {
   final Dir want; // Yönlendirme için İleri / Geri
   final Dock? dock;
 
-  Judge(this.task, this.c, {this.want = Dir.fwd, this.dock, this.boxOn = false});
+  Judge(this.task, this.c, {this.want = Dir.fwd, this.dock, this.boxOn = false, this.p0, this.yaw0});
 
   int n = 0, nVis = 0, nSeen = 0, nTel = 0, tNow = 0;
-  P? p0, pLast;
+  P? p0, pLast; // p0: başlamadan hemen önceki yer (kayıt açılırken kare kaçabilir)
   double? yaw0;
+  bool shook = false;
   double path = 0, drift = 0;
   bool fell = false;
   int wantSeen = 0;
@@ -103,7 +106,7 @@ class Judge {
   int? stillAt;
 
   // şarj / yerleşme
-  int? runAt, arrAt, chgAt, okAt;
+  int? runAt, arrAt, chgAt, okAt, outAt;
   bool chgPrev = false, charged = false; // charged: istasyonda şarj doğrulandı
 
   // kutu (ID 6): test başlarken ya da ilk 5 s'de görünüyorsa izlenir
@@ -145,6 +148,7 @@ class Judge {
     n++;
     tNow = s.t;
     if (s.telOk) nTel++;
+    if (s.shook) shook = true;
     // kayıt açılışındaki boşluk (en çok 4 s) görünürlük oranını bozmasın
     if (s.camOk || s.p != null || s.t > 4000) nVis++;
     if (s.mv == Mv.fall) fell = true;
@@ -241,7 +245,9 @@ class Judge {
       } else {
         _offAt = null;
       }
-    } else if (s.p != null) {
+    } else if (s.p == null) {
+      _goneAt = null; // robot da görünmüyor: kutu hakkında bilgi yok
+    } else {
       _goneAt ??= s.t;
       if (s.t - _goneAt! >= c.boxLostS * 1000) boxGone = true;
     }
@@ -250,9 +256,13 @@ class Judge {
   void _dock(Smp s) {
     if (dockOk(s)) {
       runAt ??= s.t;
+      outAt = null;
       if (arrAt == null && s.t - runAt! >= c.sitS * 1000) arrAt = runAt;
     } else {
       runAt = null;
+      outAt ??= s.t;
+      // şarj başlamadan istasyondan gerçekten ayrıldı: sonraki yerleşme yeni sayılır
+      if (chgAt == null && s.t - outAt! >= c.sitS * 1000) arrAt = null;
     }
   }
 
@@ -289,11 +299,18 @@ class Judge {
     cr.add(Crit('veri', 'Robot verisi sürekli', nTel == n,
         nTel == n ? 'Kopma yok' : 'Koptu (%${(tel * 100).floor()} taze)', '${f1(c.gapS)} s üstü kopma yok'));
 
+    if (shook) {
+      cr.add(Crit('telefon', 'Telefon sabit', false, 'Kımıldadı', 'Kımıldamamalı',
+          'Kurulum bozuldu; ölçümler güvenilmez'));
+    }
     if (boxOn) {
+      // test tam biterken düşen kutu da yakalansın
+      if (_goneAt != null && tNow - _goneAt! >= 800) boxGone = true;
+      if (_offAt != null && tNow - _offAt! >= 200) boxFell = true;
       cr.add(Crit('kutu', 'İlaç kutusu robot üzerinde', !boxFell && !boxGone,
           boxFell ? 'Yerinden kaydı (${f1(boxOff)} cm)' : boxGone ? 'Görünmez oldu' : 'Yerinde',
           '≤ ${f1(c.boxMax)} cm kayma',
-          boxGone && !boxFell ? 'Kutu işaretçisi ${f1(c.boxLostS)} s boyunca görülmedi' : ''));
+          boxGone && !boxFell ? 'Robot görünürken kutu işaretçisi görülmedi' : ''));
     }
 
     switch (task) {

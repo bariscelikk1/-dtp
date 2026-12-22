@@ -108,6 +108,37 @@ void main() {
       expect(go((t) => t > 9000 && t < 11000 ? null : P.zero).pass, isTrue);
       expect(go((t) => t == 9000 ? const P(30, 0) : P.zero).pass, isTrue);
     });
+    test('Test biterken düşen kutu kalır', () {
+      expect(go((t) => t < 29000 ? P.zero : null).pass, isFalse);
+    });
+    test('Yükseklik farkı: duran kutu dönüş ve ilerlemede kaymış görünmez', () {
+      const fw = 1280.0, fh = 720.0, ht = 135.0, zr = 15.0, zb = 20.0;
+      const f0 = 0.75 * fw, th = 25 * pi / 180;
+      P px(P w, double z) {
+        final y = w.y - 60 + (ht) * tan(th), d = ht - z;
+        final zc = y * sin(th) + d * cos(th), yc = -(y * cos(th) - d * sin(th));
+        return P(fw / 2 + f0 * (w.x - 75) / zc, fh / 2 + f0 * yc / zc);
+      }
+
+      final f = Floor.fromCenters({
+        1: px(P.zero, 0), 2: px(const P(150, 0), 0),
+        3: px(const P(0, 120), 0), 4: px(const P(150, 120), 0),
+      }, 150, 120)
+        ..k = 1 - zr / ht;
+      final cam = f.camera(fw, fh, 0.75);
+      expect(cam.$2, closeTo(ht, 1));
+      P off(P r, double yaw, double dh) {
+        final a = yaw * pi / 180;
+        final b = r + P(cos(a), sin(a)) * -9;
+        return f.box(px(b, zb), px(r, zr), yaw, dh, cam);
+      }
+
+      final o = off(const P(40, 10), 90, zb - zr);
+      expect((o - const P(-9, 0)).len, lessThan(0.5));
+      expect((off(const P(40, 110), 90, zb - zr) - o).len, lessThan(0.5));
+      expect((off(const P(110, 60), -90, zb - zr) - o).len, lessThan(0.5));
+      expect((off(const P(110, 60), -90, 0) - off(const P(40, 10), 90, 0)).len, greaterThan(2));
+    });
     test('Başta görünüp testte hiç görünmeyen kutu kalır', () {
       final j = Judge(Task.stat, Cfg(), boxOn: true);
       for (var t = 0; t <= 30000; t += 100) {
@@ -282,6 +313,44 @@ void main() {
       expect(j.finish('auto').pass, isFalse);
     });
 
+    test('Kayıt açılırken kaçan ilk hareket mesafeden düşmez', () {
+      final j = Judge(Task.yon, Cfg(), p0: const P(50, 10), yaw0: 90);
+      var end = false;
+      for (var t = 100; !end && t < 20000; t += 100) {
+        final y = 10 + min(100.0, max(0, t - 300) * 0.025), go = y < 110;
+        end = j.feed(Smp(t: t, p: t < 1500 ? null : P(50, y), yaw: 90,
+            mv: go ? Mv.move : Mv.still, dir: go ? Dir.fwd : Dir.none,
+            telOk: true, chg: false, tilt: 0, camOk: t >= 1500));
+      }
+      final r = j.finish('auto');
+      expect(r.pass, isTrue, reason: r.why);
+      expect(r.m['net_cm'], closeTo(100, 0.1));
+    });
+
+    test('Telefon kımıldarsa geçmez', () {
+      final j = Judge(Task.stat, Cfg());
+      for (var t = 0; t <= 30000; t += 100) {
+        j.feed(Smp(t: t, p: const P(50, 50), yaw: 90, mv: Mv.still, dir: Dir.none,
+            telOk: true, chg: false, tilt: 0, shook: t == 5000));
+      }
+      expect(j.finish('auto').pass, isFalse);
+    });
+
+    test('Şarj: temassız ilk denemeden sonra yeniden yerleşme sayılır, titreşim sayılmaz', () {
+      final d = Dock(const P(100, 100), 90, 0);
+      Res go(int out) {
+        final j = Judge(Task.sarj, Cfg(), dock: d);
+        for (var t = 0; t < 30000; t += 100) {
+          final away = t < 1000 || (t >= 8000 && t < 8000 + out);
+          if (j.feed(smp(t, away ? const P(100, 60) : const P(100, 100), chg: t >= 12000))) break;
+        }
+        return j.finish('auto');
+      }
+
+      expect(go(2000).pass, isTrue); // 10. s'de yeniden yerleşti, 12. s'de şarj
+      expect(go(300).pass, isFalse); // anlık sıçrama: ilk yerleşmeden 11 s sonra şarj
+    });
+
     test('Kısa CHG darbesi şarj testini geçirmez', () {
       final d = Dock(const P(100, 100), 90, 0);
       final j = Judge(Task.sarj, Cfg(), dock: d);
@@ -440,6 +509,17 @@ void main() {
       lines[0] = lines[0].replaceFirst('"test"', '"tset"');
       File('${dir.path}/ledger.jsonl').writeAsStringSync('${lines.join('\n')}\n');
       expect(await lg.verify(), isNotNull);
+    });
+
+    test('Yarım kalan son satır kilitlemez; eşzamanlı yazma zinciri bozmaz', () async {
+      final dir = await Directory.systemTemp.createTemp('cdtp');
+      final f = File('${dir.path}/ledger.jsonl');
+      final lg = Ledger(f);
+      await lg.add('note', 'a', {});
+      f.writeAsStringSync('{"n":1,"ts":"20', mode: FileMode.append);
+      await Future.wait([for (var i = 0; i < 20; i++) Ledger(f).add('note', '$i', {})]);
+      expect(await lg.verify(), isNull);
+      expect((await lg.read()).length, 21);
     });
   });
 }

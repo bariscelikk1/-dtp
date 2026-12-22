@@ -42,6 +42,7 @@ class St extends ChangeNotifier {
   double fw = 1280, fh = 720; // son karenin boyutu
   P? boxOff; // kutunun robota göre yeri (cm)
   int _boxAt = 0;
+  (P, double)? _camPos; // kameranın yeri (kutu yüksekliği düzeltmesi)
   int fps = 0, _fn = 0, _ft = 0;
   bool phoneMoved = false;
   String? camErr;
@@ -71,7 +72,9 @@ class St extends ChangeNotifier {
     await _loadSetup();
     hub.data.listen((t) => trk.tel(t));
     hub.addListener(notifyListeners);
-    await Recs.sealOrphans();
+    try {
+      await Recs.sealOrphans();
+    } catch (_) {} // kayıt sorunu kamerayı engellemesin
     final ses = await O5Store.all();
     if (ses.isNotEmpty && !ses.last.full) o5 = ses.last; // yarım oturum sürsün
     try {
@@ -144,7 +147,11 @@ class St extends ChangeNotifier {
 
   // ---------------- Kamera / işaretçi ----------------
 
+  int _markAt = 0;
+  bool get _live => clock.ms() - _markAt <= 1000; // kare akışı sürüyor mu
+
   Marker? get robotMark {
+    if (!_live) return null;
     for (final m in marks) {
       if (m.id == 0) return m;
     }
@@ -157,11 +164,12 @@ class St extends ChangeNotifier {
   /// Kutu işaretçisi (ID 6) şu an görünüyor mu?
   bool get boxSeen => camSim || (boxOff != null && clock.ms() - _boxAt <= 300);
 
-  Set<int> get seenIds => marks.map((m) => m.id).toSet();
+  Set<int> get seenIds => _live ? marks.map((m) => m.id).toSet() : {};
 
   void _onMarks(int t, List<Marker> ms) {
     if (camSim) return;
     marks = ms;
+    _markAt = clock.ms();
     _fn++;
     if (t - _ft >= 1000) {
       fps = _fn;
@@ -197,9 +205,7 @@ class St extends ChangeNotifier {
       _robotBuf.add((t, p, y));
       _robotBuf.removeWhere((e) => t - e.$1 > 1500);
       for (final m in ms.where((m) => m.id == 6)) {
-        // robotla birlikte dönsün diye robot çerçevesine çevrilir
-        final v = f.at(m.mid) - p, a = -y * pi / 180;
-        boxOff = P(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a));
+        boxOff = f.box(m.mid, r.mid, y, cfg.boxDh, _camPos ??= f.camera(fw, fh, cfg.foc));
         _boxAt = t;
       }
     } else {
@@ -213,6 +219,7 @@ class St extends ChangeNotifier {
   void startFloor() {
     _floorBuf.clear();
     _markBuf.clear();
+    cam.unlock();
     collecting = true;
     notifyListeners();
   }
@@ -260,6 +267,7 @@ class St extends ChangeNotifier {
 
   void _setFloor(Floor f) {
     floor = f;
+    _camPos = null;
     boxOff = null;
     trk = Trk(cfg);
     dock = null; // zemin değişti, eski şarj konumu geçersiz
@@ -377,6 +385,7 @@ class St extends ChangeNotifier {
       else
         ('Ölçek kalibrasyonu yapıldı', camSim || floor?.cal == true),
       ('Robot işaretçisi görünüyor', seen),
+      if (!camSim) ('Robot yerinde duruyor', robotAvg() != null),
       ('Telefon kımıldamadı (kımıldadıysa zemini yeniden kur)', camSim || !phoneMoved),
       ('Robotta arıza yok', tl?.mode != 'fault'),
       if (t == Task.stat) ('Motorlar açık (robot dengede duruyor)', tl != null && tl.mode != 'idle'),
@@ -395,6 +404,7 @@ class St extends ChangeNotifier {
   Future<void> start(Task t, {Dir want = Dir.fwd}) async {
     if (run != null || starting) return; // çift basış iki test açmasın
     starting = true;
+    lastRes = null; // önceki sonuç yeni testte açılmasın
     notifyListeners();
     try {
       await _start(t, want);
@@ -408,25 +418,30 @@ class St extends ChangeNotifier {
     final snap = cfg.snap(); // eşikler bu anda kilitlenir
     final id = DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
     final w = await RecWrite.open(id);
-    if (t == Task.but && useO5) {
+    if (t == Task.but && useO5 && !hub.sim && !camSim) {
       if (o5 == null || o5!.full) o5 = await O5Store.open();
       await O5Store.add(o5!.sid, id);
       o5!.ids.add(id);
     }
-    final boxOn = boxSeen;
+    final boxOn = boxSeen, at = camSim ? null : robotAvg();
     trk = Trk(snap);
     trail.clear();
     if (hub.last != null) trk.tel(hub.last!);
     final simDock = camSim ? Dock(const P(100, 50), 90, 0) : null;
-    run = Run(this, t, snap, w, Judge(t, snap, want: want, dock: camSim ? simDock : dock, boxOn: boxOn));
-    run!.go(); // t0: "Testi Başlat" anı
+    final r = run = Run(this, t, snap, w, Judge(t, snap, want: want,
+        dock: camSim ? simDock : dock, boxOn: boxOn, p0: at?.$1, yaw0: at?.$2));
+    r.go(); // t0: "Testi Başlat" anı
     if (!camSim && cam.ready) {
-      try {
-        await cam.startRec();
-        run!.event('kayit_basladi');
-      } catch (e) {
-        run!.event('kayit_baslamadi');
-      }
+      // test bu sırada biterse end() bunun bitmesini bekler
+      r.opened = () async {
+        try {
+          await cam.startRec();
+          r.event('kayit_basladi');
+        } catch (_) {
+          r.event('kayit_baslamadi');
+        }
+      }();
+      await r.opened;
     }
     notifyListeners();
   }
@@ -450,6 +465,7 @@ class Run {
   late final bool sim;
   StreamSubscription? _gapSub;
   bool _lostTrk = false;
+  Future<void>? opened; // kayıt açılışı
 
   Run(this.st, this.task, this.c, this.w, this.j);
 
@@ -475,7 +491,7 @@ class Run {
     if (st.camSim) _simPose(t);
     final tr = st.trk;
     final now = clock.ms();
-    final vis = tr.seenAt != null && now - tr.seenAt! <= 300;
+    final vis = tr.seenAt != null && now - tr.seenAt! <= 500;
     // İşaretçi > 1 s (c.lostS) kaybolursa olay logla (ŞART §7.3).
     final lostNow = tr.seenAt != null && tr.lost(now);
     if (lostNow && !_lostTrk) event('izleme_kaybi');
@@ -495,6 +511,7 @@ class Run {
           ? const P(0, 0)
           : (vis && st.boxSeen ? st.boxOff : null),
       camOk: !st.cam.opening,
+      shook: !st.camSim && st.phoneMoved,
     );
     if (s.p != null && (st.trail.isEmpty || (st.trail.last - s.p!).len > 1)) {
       st.trail.add(s.p!);
@@ -547,6 +564,7 @@ class Run {
     await _gapSub?.cancel();
     String? video;
     try {
+      await opened;
       video = await st.cam.stopRec();
     } catch (_) {}
     if (st.hub.src is SimTel) (st.hub.src as SimTel).chg = false;
@@ -561,7 +579,7 @@ class Run {
       'approx': !st.camSim && st.floor?.approx == true,
       't0_utc': wall0.toIso8601String(),
       't1_utc': DateTime.now().toUtc().toIso8601String(),
-      'dur_s': el / 1000,
+      'dur_s': r.m['sure_s'],
       'end': how,
       'verdict': r.pass ? 'gecti' : 'kaldi',
       'why': r.why,
@@ -580,12 +598,19 @@ class Run {
       'calib': {'floor': st.camSim ? null : st.floor?.toJson(), 'dock': st.dock?.toJson()},
       'device': {'os': Platform.operatingSystem, 'osv': Platform.operatingSystemVersion},
       'app': '0.1.0',
-      if (task == Task.but && st.useO5 && st.o5 != null) 'o5': {'sid': st.o5!.sid, 'no': st.o5!.ids.indexOf(w.id) + 1},
+      if (st.o5?.ids.contains(w.id) == true) 'o5': {'sid': st.o5!.sid, 'no': st.o5!.ids.indexOf(w.id) + 1},
     };
-    await w.seal(res, videoPath: video);
-    st.lastRes = res;
-    st.trk = Trk(st.cfg);
-    st.run = null;
-    st.poke();
+    try {
+      await w.seal(res, videoPath: video);
+    } catch (e) {
+      // mühürlenemeyen sonuç kanıt sayılmaz
+      res['verdict'] = 'kaldi';
+      res['why'] = 'Kayıt mühürlenemedi: $e';
+    } finally {
+      st.lastRes = res;
+      st.trk = Trk(st.cfg);
+      st.run = null;
+      st.poke();
+    }
   }
 }
