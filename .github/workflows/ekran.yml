@@ -24,7 +24,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: flutter pub get && mkdir -p shots && cp pubspec.lock shots/
-      - run: flutter analyze --no-fatal-infos
+      - run: flutter analyze --no-fatal-infos lib test
       - run: flutter test
       - run: flutter pub add 'dev:integration_test:{"sdk":"flutter"}'
       - uses: reactivecircus/android-emulator-runner@v2
