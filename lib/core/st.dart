@@ -50,7 +50,7 @@ class St extends ChangeNotifier {
   final _floorBuf = <int, List<P>>{};
   final _markBuf = <List<P>>[];
   bool collecting = false;
-  final _robotBuf = <(P, double)>[];
+  final _robotBuf = <(int, P, double)>[]; // son 1,5 s
   int _robotAt = 0, _moved = 0;
   bool starting = false, _opening = false;
 
@@ -194,8 +194,8 @@ class St extends ChangeNotifier {
       trk.feed(t, p, y);
       if (t - _robotAt > 500) _robotBuf.clear(); // eski konum karışmasın
       _robotAt = t;
-      _robotBuf.add((p, y));
-      if (_robotBuf.length > 30) _robotBuf.removeAt(0);
+      _robotBuf.add((t, p, y));
+      _robotBuf.removeWhere((e) => t - e.$1 > 1500);
       for (final m in ms.where((m) => m.id == 6)) {
         // robotla birlikte dönsün diye robot çerçevesine çevrilir
         final v = f.at(m.mid) - p, a = -y * pi / 180;
@@ -272,16 +272,20 @@ class St extends ChangeNotifier {
 
   /// Son karelerdeki robot konumu ortalaması (kalibrasyon için).
   (P, double)? robotAvg() {
-    if (_robotBuf.length < 10) return null;
+    // en az ~1 s'lik, robot yerindeyken alınmış veri gerekir
+    if (_robotBuf.length < 4 || _robotBuf.last.$1 - _robotBuf.first.$1 < 900) return null;
+    if (clock.ms() - _robotAt > 700) return null;
     var x = 0.0, y = 0.0, sx = 0.0, sy = 0.0;
-    for (final (p, a) in _robotBuf) {
+    for (final (_, p, a) in _robotBuf) {
       x += p.x;
       y += p.y;
       sx += cos(a * pi / 180);
       sy += sin(a * pi / 180);
     }
     final n = _robotBuf.length;
-    return (P(x / n, y / n), atan2(sy, sx) * 180 / pi);
+    final m = P(x / n, y / n);
+    if (_robotBuf.any((e) => (e.$2 - m).len > 4)) return null; // hareket ediyor
+    return (m, atan2(sy, sx) * 180 / pi);
   }
 
   /// Ölçek kalibrasyonu: A ve B noktaları arası gerçek [real] cm.
@@ -319,7 +323,7 @@ class St extends ChangeNotifier {
     if (busy) return 'Test sürüyor';
     final a = robotAvg();
     final t = hub.last;
-    if (a == null || clock.ms() - _robotAt > 500) return 'Robot işaretçisi görülmüyor';
+    if (a == null) return 'Robot görünmüyor ya da hareket ediyor; durunca tekrar basın';
     if (t == null || !hub.fresh) return 'Robottan taze veri yok';
     if (t.chg == null) return 'Robottan şarj (CHG) bilgisi gelmiyor';
     if (t.chg != true) return 'Robot şarj olmuyor; önce istasyona doğru yerleştirin';
