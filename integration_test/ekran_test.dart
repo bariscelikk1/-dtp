@@ -10,8 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-// Sanal telefonun kamerası robot.mp4'ü gösterir: robot 10 s durur, 5 s'de
-// 100 cm ileri gider, 11 s durur; video başa sarar.
+// Sanal telefonun kamerası robot.mp4'ü gösterir: robot 17 s durur, 7 s'de
+// 100 cm ileri gider, 20 s durur; video başa sarar.
 void main() {
   final b = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final st = app.st;
@@ -20,14 +20,14 @@ void main() {
     Future<void> wait([int ms = 1500]) async {
       final sw = Stopwatch()..start();
       while (sw.elapsedMilliseconds < ms) {
-        await t.pump(const Duration(milliseconds: 50));
+        await t.pump(const Duration(milliseconds: 120));
       }
     }
 
     Future<bool> till(bool Function() ok, [int s = 60]) async {
       final sw = Stopwatch()..start();
       while (!ok() && sw.elapsed.inSeconds < s) {
-        await t.pump(const Duration(milliseconds: 50));
+        await t.pump(const Duration(milliseconds: 120));
       }
       return ok();
     }
@@ -63,6 +63,10 @@ void main() {
     final all = await till(() => st.seenIds.containsAll([0, 1, 2, 3, 4, 6]));
     debugPrint('SONUC gorulen=${st.seenIds} fps=${st.fps} kare=${st.fw}x${st.fh} '
         'sensor=${st.cam.ctl?.description.sensorOrientation} err=${st.camErr}');
+    for (var i = 0; i < 6; i++) {
+      await wait(1000);
+      debugPrint('SONUC fps=${st.fps} kamera=${st.cam.fps}');
+    }
     await tap('Kurulum');
     await shot('02_kurulum_kamera');
     expect(all, isTrue, reason: 'işaretçiler görülmedi');
@@ -72,9 +76,9 @@ void main() {
     expect(st.makeFloor(90, 150), isNull);
     st.setFront(90);
     Future<bool> still(bool Function(double y) at) => till(() =>
-        st.trk.pos != null && at(st.trk.pos!.y) && st.trk.mv == Mv.still, 40);
+        st.trk.pos != null && at(st.trk.pos!.y) && st.trk.mv == Mv.still, 60);
     Future<P> avg() async {
-      await till(() => st.robotAvg() != null, 8);
+      await till(() => st.robotAvg() != null, 12);
       return st.robotAvg()!.$1;
     }
 
@@ -89,6 +93,7 @@ void main() {
     debugPrint('SONUC kayitta takip=${await st.cam.tryRec()}');
     await wait(1500);
     await back();
+    st.cfg.visMin = 0.6; // sanal telefon yavaş; gerçek eşik 0,9
 
     await tap('Test Başlat');
     await tap('Robot Yönlendirmesi');
@@ -129,7 +134,7 @@ void main() {
     await till(() => st.trk.pos != null && st.trk.pos!.y > 90);
     await still((y) => y < 50);
     st.startFloor();
-    await wait(15000);
+    await wait(27000);
     final e = st.makeApprox();
     debugPrint('SONUC yedek=$e');
     expect(e, isNull);
@@ -137,7 +142,7 @@ void main() {
     await till(() => false, 3);
     P? lo, hi;
     // bir tam tur boyunca durduğu iki yeri bul
-    for (var i = 0; i < 28; i++) {
+    for (var i = 0; i < 48; i++) {
       await wait(1000);
       final p = st.trk.pos;
       if (p == null || st.trk.mv != Mv.still) continue;

@@ -31,7 +31,9 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          profile: pixel_6
+          profile: small_phone
+          cores: 4
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back videofile:${{ github.workspace }}/tool/ekran/robot.mp4
           script: sh tool/ekran/run.sh
       - name: Ekran görüntülerini dala ekle
