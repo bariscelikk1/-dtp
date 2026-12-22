@@ -199,11 +199,20 @@ class _SetupState extends State<Setup> {
                   'kımıldarsa uygulama uyarır ve kurulumu yenilemeniz gerekir.'),
               const SizedBox(height: 8),
               FilledButton(
-                onPressed: () async {
-                  await st.cam.lock();
-                  if (context.mounted) Navigator.pop(context);
-                },
-                child: const Text('Kilitle ve bitir'),
+                onPressed: busy || st.busy
+                    ? null
+                    : () async {
+                        final nav = Navigator.of(context);
+                        setState(() => busy = true);
+                        await st.cam.lock();
+                        final ok = st.camSim || await st.cam.tryRec();
+                        if (!mounted) return;
+                        setState(() => busy = false);
+                        if (ok) return nav.pop();
+                        _say('Bu telefon video kaydederken robotu takip edemiyor. Testler videosuz '
+                            'yapılacak; zaman damgalı kayıt ve sonuç raporu yine üretilir.');
+                      },
+                child: Text(busy ? 'Kayıt deneniyor…' : 'Kilitle ve bitir'),
               ),
             ]),
           ),

@@ -10,6 +10,8 @@ class Cam {
   CameraController? ctl;
   void Function(Frame f)? onFrame;
   bool rec = false;
+  bool? vidOk; // kayıt sırasında takip sürüyor mu? (null: denenmedi)
+  int _got = 0; // gelen toplam kare
   int fps = 0;
   int _n = 0, _t0 = 0;
 
@@ -39,6 +41,7 @@ class Cam {
 
   void _on(CameraImage img) {
     final now = clock.ms();
+    _got++;
     _n++;
     if (now - _t0 >= 1000) {
       fps = _n;
@@ -59,7 +62,10 @@ class Cam {
   }
 
   /// Kayıt başlar; kare akışı kayıt sırasında da sürer.
+  /// Telefon kayıt sırasında kare vermiyorsa kayıt bırakılır: takip
+  /// videodan önemlidir (log ve sonuç yine zaman damgalı yazılır).
   Future<void> startRec() async {
+    if (vidOk == false) throw StateError('Bu telefonda kayıt sırasında takip yapılamıyor');
     if (ctl!.value.isStreamingImages) await ctl!.stopImageStream();
     try {
       await ctl!.startVideoRecording(onAvailable: _on);
@@ -68,6 +74,16 @@ class Cam {
       await _stream(); // kayıt açılamasa da takip sürsün
       rec = false;
       rethrow;
+    }
+    if (vidOk == true) return;
+    final n = _got, t = clock.ms();
+    while (_got - n < 3 && clock.ms() - t < 3000) {
+      await Future.delayed(const Duration(milliseconds: 50));
+    }
+    vidOk = _got - n >= 3;
+    if (vidOk == false) {
+      await stopRec();
+      throw StateError('Kayıt sırasında kare gelmiyor');
     }
   }
 
@@ -82,6 +98,18 @@ class Cam {
         await _stream();
       } catch (_) {} // akış açılamasa da video yolu kaybolmasın
     }
+  }
+
+  /// Kurulumda kısa deneme kaydı: kayıt sırasında takip sürüyor mu?
+  Future<bool> tryRec() async {
+    if (!ready || rec) return false;
+    vidOk = null;
+    try {
+      await startRec();
+      final p = await stopRec();
+      if (p != null) await File(p).delete();
+    } catch (_) {}
+    return vidOk == true;
   }
 
   Future<void> dispose() async {
