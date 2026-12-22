@@ -20,6 +20,8 @@ subprojects {
     afterEvaluate {
         extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.apply {
             compileSdk = 36
+            // lint kendi içinde çöküyor (camerax analizi); release denetimini kapat.
+            lint.checkReleaseBuilds = false
         }
     }
 }

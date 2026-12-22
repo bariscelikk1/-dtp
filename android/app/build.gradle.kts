@@ -5,6 +5,10 @@ plugins {
 }
 
 android {
+    lint {
+        checkReleaseBuilds = false
+    }
+
     namespace = "edu.ytu.cdtp.cdtp_eval"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
