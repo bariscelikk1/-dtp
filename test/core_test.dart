@@ -344,6 +344,9 @@ void main() {
       expect(await lg.verify(recs: Directory('${dir.path}/recs')), isNotNull);
 
       f.writeAsStringSync('t,x\n0,1\n');
+      final add = File('${rec.path}/video.mp4')..writeAsStringSync('x');
+      expect(await lg.verify(recs: Directory('${dir.path}/recs')), isNotNull);
+      add.deleteSync();
       final extra = Directory('${dir.path}/recs/b')..createSync();
       File('${extra.path}/result.json').writeAsStringSync('{}');
       expect(await lg.verify(recs: Directory('${dir.path}/recs')), isNotNull);

@@ -31,7 +31,18 @@ class CamView extends StatelessWidget {
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: AspectRatio(aspectRatio: 1 / c.value.aspectRatio, child: CameraPreview(c)),
+      child: ConstrainedBox(
+        // dikey tutuşta önizleme ekranı kaplamasın
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.45),
+        child: Center(
+          child: AspectRatio(
+            aspectRatio: MediaQuery.orientationOf(context) == Orientation.portrait
+                ? 1 / c.value.aspectRatio
+                : c.value.aspectRatio,
+            child: CameraPreview(c),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -54,7 +65,9 @@ class _SetupState extends State<Setup> {
   @override
   void initState() {
     super.initState();
-    Permission.camera.request();
+    Permission.camera.request().then((s) {
+      if (s.isGranted) st.openCam();
+    });
   }
 
   void _say(String? m) => setState(() => msg = m);

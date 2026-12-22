@@ -298,7 +298,7 @@ class Judge {
         if (arrAt != null && chgAt != null) lag = (chgAt! - arrAt!) / 1000;
         final ok = charged && lag != null && lag.abs() <= c.chgWin;
         cr.add(Crit('sarj', 'Şarj başlangıcı', ok,
-            lag != null ? '${f1(max(0, lag))} s sonra' : (chgAt == null ? 'Başlamadı' : 'Yerleşmeden önce'),
+            lag != null ? (lag < 0 ? '${f1(-lag)} s önce' : '${f1(lag)} s sonra') : (chgAt == null ? 'Başlamadı' : 'Yerleşmeden önce'),
             '≤ ${f1(c.chgWin)} s',
             '1 Hz örnekleme nedeniyle ±1 s belirsizlik'));
     }

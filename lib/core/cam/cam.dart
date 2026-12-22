@@ -78,7 +78,9 @@ class Cam {
     try {
       return (await ctl!.stopVideoRecording()).path;
     } finally {
-      await _stream();
+      try {
+        await _stream();
+      } catch (_) {} // akış açılamasa da video yolu kaybolmasın
     }
   }
 
