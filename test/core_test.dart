@@ -317,7 +317,7 @@ void main() {
       final j = Judge(Task.yon, Cfg(), p0: const P(50, 10), yaw0: 90);
       var end = false;
       for (var t = 100; !end && t < 20000; t += 100) {
-        final y = 10 + min(100.0, max(0, t - 300) * 0.025), go = y < 110;
+        final y = 10 + min(100.0, max(0.0, (t - 300) * 0.025)), go = y < 110;
         end = j.feed(Smp(t: t, p: t < 1500 ? null : P(50, y), yaw: 90,
             mv: go ? Mv.move : Mv.still, dir: go ? Dir.fwd : Dir.none,
             telOk: true, chg: false, tilt: 0, camOk: t >= 1500));
