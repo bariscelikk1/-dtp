@@ -148,3 +148,8 @@ kararlarının hiçbiri bu turda değiştirilmedi.
 - Jüri test alanına zemin işaretçisi yapıştırmaya izin veriyor mu?
 - Bütünleşik görevde 5 s bekleme başta mı hedefte mi?
 - İşaretçinin robotun üst katında yeri (ilaç kutusuyla çakışmamalı)
+
+## Wi-Fi ve APK (22.12.2026)
+- `wifi` dalı: robotun web sunucusundan telemetri (`lib/core/ble/wifi_tel.dart`), pil/şarj isteğe bağlı.
+- APK GitHub Actions ile derleniyor (`.github/workflows/apk.yml`); analiz, testler ve release derlemesi geçti.
+- Açık: telefonda ve gerçek robotla denenmedi. Robot CHG göndermediği için şarj ve bütünleşik görev geçemez.
