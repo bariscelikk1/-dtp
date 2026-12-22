@@ -44,6 +44,7 @@ class Smp {
   final bool chg;
   final double tilt;
   final int? bat;
+  final P? box; // kutunun robota göre yeri (cm, robot çerçevesi)
   Smp({
     required this.t,
     this.p,
@@ -54,6 +55,7 @@ class Smp {
     required this.chg,
     required this.tilt,
     this.bat,
+    this.box,
   });
 }
 
@@ -101,6 +103,12 @@ class Judge {
   // şarj / yerleşme
   int? runAt, arrAt, chgAt, okAt;
   bool chgPrev = false, charged = false; // charged: istasyonda şarj doğrulandı
+
+  // kutu (ID 6): test başında görünüyorsa izlenir
+  bool boxOn = false, boxFell = false, boxGone = false;
+  P? box0;
+  double boxOff = 0;
+  int? _offAt, _goneAt;
 
   // bütünleşik
   int stage = 0; // 0 hedefe git, 1 hedefte bekle, 2 bölgeye gir, 3 yerleş, 4 şarj
@@ -150,7 +158,12 @@ class Judge {
       drift = max(drift, (s.p! - p0!).len);
     }
     if (s.dir == want) wantSeen++;
-    if (n == 1) chgPrev = s.chg;
+    if (n == 1) {
+      chgPrev = s.chg;
+      box0 = s.box;
+      boxOn = s.box != null;
+    }
+    if (boxOn) _box(s);
     if (s.chg && !chgPrev) chgAt ??= s.t;
     if (!s.chg && !charged) chgAt = null; // kısa darbe sayılmaz
     chgPrev = s.chg;
@@ -214,6 +227,25 @@ class Judge {
     }
   }
 
+  /// Kutu yerinden kaydı mı / görünmez mi oldu? Robot da görünmüyorsa sayılmaz.
+  void _box(Smp s) {
+    final b = s.box;
+    if (b != null) {
+      _goneAt = null;
+      final d = (b - box0!).len;
+      boxOff = max(boxOff, d);
+      if (d > c.boxMax) {
+        _offAt ??= s.t;
+        if (s.t - _offAt! >= 500) boxFell = true;
+      } else {
+        _offAt = null;
+      }
+    } else if (s.p != null) {
+      _goneAt ??= s.t;
+      if (s.t - _goneAt! >= c.boxLostS * 1000) boxGone = true;
+    }
+  }
+
   void _dock(Smp s) {
     if (dockOk(s)) {
       runAt ??= s.t;
@@ -255,6 +287,13 @@ class Judge {
     // telOk yalnız veri gapS'den eskiyse false olur: tek örnek bile kopmadır
     cr.add(Crit('veri', 'Robot verisi sürekli', nTel == n,
         nTel == n ? 'Kopma yok' : 'Koptu (%${(tel * 100).floor()} taze)', '${f1(c.gapS)} s üstü kopma yok'));
+
+    if (boxOn) {
+      cr.add(Crit('kutu', 'İlaç kutusu robot üzerinde', !boxFell && !boxGone,
+          boxFell ? 'Yerinden kaydı (${f1(boxOff)} cm)' : boxGone ? 'Görünmez oldu' : 'Yerinde',
+          '≤ ${f1(c.boxMax)} cm kayma',
+          boxGone && !boxFell ? 'Kutu işaretçisi ${f1(c.boxLostS)} s boyunca görülmedi' : ''));
+    }
 
     switch (task) {
       case Task.stat:
@@ -323,7 +362,7 @@ class Judge {
       'sarj_ms': chgAt,
       'asamalar': stagesAt,
       'basta_bekledi': task == Task.but ? waitedStart : null,
-      'kutu': 'otomatik doğrulanmadı (jüri gözlemi)',
+      'kutu': boxOn ? 'işaretçiyle izlendi' : 'otomatik doğrulanmadı (jüri gözlemi)',
     }, end, why);
   }
 }

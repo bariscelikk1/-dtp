@@ -14,6 +14,7 @@ dependencies:
   # README > "Paket sürümleri" bölümüne bakın.
   flutter_blue_plus: ^1.34.5  # 2.x lisans parametresi ister; 1.x yeterli
   camera: ^0.11.0
+  video_player: ^2.9.2
   opencv_dart: ^1.4.0
   crypto: ^3.0.6
   path_provider: ^2.1.5

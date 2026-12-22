@@ -8,10 +8,10 @@ import '../core/geo/trk.dart';
 import '../core/judge/judge.dart';
 import '../core/st.dart';
 import '../main.dart';
+import 'cam.dart';
 import 'jury.dart';
 import 'kit.dart';
 import 'result.dart';
-import 'setup.dart';
 
 /// Görev seçimi + ön koşul kontrolü.
 class Tasks extends StatefulWidget {
@@ -75,6 +75,14 @@ class _TasksState extends State<Tasks> {
                 leading: Icon(c.$2 ? Icons.check_circle : Icons.cancel, color: c.$2 ? okC : badC),
                 title: Text(c.$1),
               ),
+            ListTile(
+              dense: true,
+              leading: Icon(st.boxSeen ? Icons.check_circle : Icons.info_outline,
+                  color: st.boxSeen ? okC : warnC),
+              title: Text(st.boxSeen
+                  ? 'Kutu işaretçisi (ID 6) görünüyor: kutu otomatik izlenecek'
+                  : 'Kutu işaretçisi (ID 6) görünmüyor: kutuyu jüri gözler'),
+            ),
             const SizedBox(height: 8),
             FilledButton.icon(
               icon: const Icon(Icons.play_arrow),
@@ -152,6 +160,12 @@ class _LiveState extends State<Live> {
             Tag('Yön: ${dirTr(tr.dir == Dir.none ? tr.lastDir : tr.dir)}', tr.dir != Dir.none ? true : null),
             if (!st.camSim && st.robotMark == null) const Tag('Robot görülmüyor', false),
             if (st.phoneMoved) const Tag('Telefon kımıldadı', null),
+            if (!st.camSim && f?.approx == true) const Tag('Yaklaşık ölçüm', null),
+            if (r?.j.boxOn ?? st.boxSeen)
+              Tag(r?.j.boxFell == true
+                      ? 'Kutu kaydı'
+                      : st.boxSeen ? 'Kutu yerinde' : 'Kutu görünmüyor',
+                  r?.j.boxFell == true ? false : (st.boxSeen ? true : null)),
           ]),
           const SizedBox(height: 12),
           Wrap(spacing: 24, runSpacing: 12, children: [
@@ -189,12 +203,12 @@ class _LiveState extends State<Live> {
             ),
         ]);
         final map = MapView(
-          w: f?.w ?? 200,
-          d: f?.d ?? 150,
+          w: st.camSim ? 200 : f?.w ?? 200,
+          d: st.camSim ? 170 : f?.d ?? 150,
           trail: st.trail,
           pos: tr.pos,
           yaw: tr.yaw,
-          dock: st.dock,
+          dock: st.camSim ? null : st.dock,
           zoneR: st.cfg.zoneR,
           zoneAng: st.cfg.zoneAng,
         );

@@ -87,6 +87,7 @@ class Det {
     back.send(inbox.sendPort);
     final dict = cv.ArucoDictionary.predefined(cv.PredefinedDictionaryType.DICT_4X4_50);
     final prm = cv.ArucoDetectorParameters.empty();
+    prm.cornerRefinementMethod = 1; // CORNER_REFINE_SUBPIX: köşeler daha hassas
     final det = cv.ArucoDetector.create(dict, prm);
     inbox.listen((m) {
       final (w, h, stride, bgra, ttd, t) =

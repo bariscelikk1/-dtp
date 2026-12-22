@@ -3,6 +3,7 @@ import 'dart:math';
 class P {
   final double x, y;
   const P(this.x, this.y);
+  static const zero = P(0, 0);
   P operator +(P o) => P(x + o.x, y + o.y);
   P operator -(P o) => P(x - o.x, y - o.y);
   P operator *(double k) => P(x * k, y * k);
@@ -85,15 +86,86 @@ class Floor {
   final double w, d;
   double k; // ölçek katsayısı (kalibrasyon)
   bool cal; // ölçek kalibrasyonu yapıldı mı
+  final bool approx; // yedek mod: zemin işaretçisi yok, yaklaşık ölçüm
   int front; // işaretçinin hangi kenarı robotun önü: 0/90/180/270
 
-  Floor(this.h, this.w, this.d, {this.k = 1, this.front = 0, this.cal = false});
+  Floor(this.h, this.w, this.d, {this.k = 1, this.front = 0, this.cal = false, this.approx = false});
 
   static Floor fromCenters(Map<int, P> px, double w, double d) {
     final src = [px[1]!, px[2]!, px[3]!, px[4]!];
     final dst = [const P(0, 0), P(w, 0), P(0, d), P(w, d)];
     return Floor(homo(src, dst), w, d);
   }
+
+  /// Yedek mod: zemin işaretçisi yok. Robot alanda gezdirilirken toplanan
+  /// işaretçi karelerinden ([ms], her biri 4 köşe) hareket düzlemini bulur:
+  /// düzlemde her işaretçinin kenarı [size] cm çıkmalıdır. Kameranın odağı
+  /// bilinmediği için [foc] × uzun kenar alınır; sonuç yaklaşıktır.
+  /// Robot yeterince gezmediyse (en az 40 cm) null döner.
+  static Floor? fromMarks(List<List<P>> ms, double fw, double fh, double size, double foc) {
+    final f = foc * max(fw, fh);
+    final st = max(1, ms.length ~/ 80);
+    final l = [
+      for (var i = 0; i < ms.length; i += st)
+        [for (final p in ms[i]) P((p.x - fw / 2) / f, (p.y - fh / 2) / f)]
+    ];
+    if (l.isEmpty) return null;
+    const pr = [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2), (1, 3)];
+    // düzlem: 1/derinlik = a·x + b·y + c
+    List<double> pt(List<double> q, P p) {
+      final z = 1 / (q[0] * p.x + q[1] * p.y + q[2]);
+      return [p.x * z, p.y * z, z];
+    }
+
+    List<double> sub(List<double> a, List<double> b) => [for (var i = 0; i < 3; i++) a[i] - b[i]];
+    double dot(List<double> a, List<double> b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    List<double> unit(List<double> v) => [for (final x in v) x / sqrt(dot(v, v))];
+    List<double> err(List<double> q) => [
+          for (final m in l)
+            for (final (i, j) in pr)
+              () {
+                final d = sub(pt(q, m[i]), pt(q, m[j]));
+                return sqrt(dot(d, d)) / (j - i == 2 ? size * sqrt2 : size) - 1;
+              }()
+        ];
+    final side = [for (final m in l) (m[1] - m[0]).len + (m[2] - m[1]).len].reduce((a, b) => a + b) / l.length / 2;
+    // yerel çukura düşmemek için birkaç başlangıç eğimi denenir
+    var q = <double>[], best = double.infinity;
+    for (final sa in [0.0, -0.6, 0.6]) {
+      for (final sb in [0.0, -0.6, 0.6]) {
+        try {
+          final (r, c) = _fit(err, [sa * side / size, sb * side / size, side / size]);
+          if (c < best) {
+            q = r;
+            best = c;
+          }
+        } on StateError catch (_) {} // tekil başlangıç: sıradakini dene
+      }
+    }
+    if (q.isEmpty) return null;
+    // düzlemde eksenler: x = ilk işaretçinin üst kenarı, y = ona dik "yukarı"
+    final m = l.first, o = pt(q, center(m));
+    final x = unit(sub(pt(q, m[1]), pt(q, m[0])));
+    final up = sub(pt(q, m[0]), pt(q, m[3])), k = dot(up, x);
+    final y = unit([for (var i = 0; i < 3; i++) up[i] - k * x[i]]);
+    final toCm = _inv([x[0], y[0], o[0], x[1], y[1], o[1], x[2], y[2], o[2]]);
+    final norm = [1 / f, 0.0, -fw / 2 / f, 0.0, 1 / f, -fh / 2 / f, 0.0, 0.0, 1.0];
+    final raw = _mul(toCm, norm);
+    // gezilen alanın ortası (150, 150) olsun
+    final ps = [for (var i = 0; i < ms.length; i += st) apply(raw, center(ms[i]))];
+    final xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+    final x0 = xs.reduce(min), x1 = xs.reduce(max), y0 = ys.reduce(min), y1 = ys.reduce(max);
+    if (P(x1 - x0, y1 - y0).len < 40) return null;
+    final h = _mul([1, 0, 150 - (x0 + x1) / 2, 0, 1, 150 - (y0 + y1) / 2, 0, 0, 1], raw);
+    return Floor(h, 300, 300, approx: true);
+  }
+
+  /// [robot]'un tersi: düzeltilmiş cm konumunun görüntüdeki yeri.
+  P toPx(P cm) => apply(_hi, cm * (1 / k));
+  late final List<double> _hi = _inv(h);
+
+  /// Robot düzlemindeki tek bir noktanın (kutu işaretçisi) düzeltilmiş konumu.
+  P at(P px) => apply(h, px) * k;
 
   /// Yerdeki bir noktanın (zemin işaretçisi) dünya konumu.
   P ground(P px) => apply(h, px);
@@ -118,7 +190,7 @@ class Floor {
   }
 
   Map<String, dynamic> toJson() =>
-      {'h': h, 'w': w, 'd': d, 'k': k, 'front': front, 'cal': cal};
+      {'h': h, 'w': w, 'd': d, 'k': k, 'front': front, 'cal': cal, 'approx': approx};
 
   static Floor fromJson(Map j) => Floor(
         (j['h'] as List).map((e) => (e as num).toDouble()).toList(),
@@ -127,8 +199,61 @@ class Floor {
         k: (j['k'] as num).toDouble(),
         front: (j['front'] as num).toInt(),
         cal: j['cal'] == true,
+        approx: j['approx'] == true,
       );
 }
+
+/// Levenberg–Marquardt: 3 değişken; en iyi değer ve kare toplamı.
+(List<double>, double) _fit(List<double> Function(List<double>) err, List<double> q0) {
+  double sq(List<double> e) => e.fold(0, (a, b) => a + b * b);
+  var q = q0, e = err(q0), mu = 1e-3;
+  final d = q0[2] * 1e-5;
+  for (var it = 0; it < 60 && mu < 1e8; it++) {
+    final js = [
+      for (var c = 0; c < 3; c++)
+        () {
+          final r = err([for (var i = 0; i < 3; i++) i == c ? q[i] + d : q[i]]);
+          return [for (var i = 0; i < r.length; i++) (r[i] - e[i]) / d];
+        }()
+    ];
+    double jj(int a, int b) {
+      var s = 0.0;
+      for (var i = 0; i < e.length; i++) {
+        s += js[a][i] * (b == 3 ? -e[i] : js[b][i]);
+      }
+      return s;
+    }
+
+    final dx = solve([
+      for (var r = 0; r < 3; r++) [for (var c = 0; c < 4; c++) jj(r, c) * (r == c ? 1 + mu : 1)]
+    ]);
+    final n = [for (var i = 0; i < 3; i++) q[i] + dx[i]], en = err(n);
+    if (sq(en) < sq(e)) {
+      final stop = sq(e) - sq(en) < 1e-12;
+      q = n;
+      e = en;
+      mu /= 5;
+      if (stop) break;
+    } else {
+      mu *= 10;
+    }
+  }
+  return (q, sq(e));
+}
+
+/// Kare pikselini saat yönünde [deg] döndürülmüş görüntüye taşır.
+P turn(P p, double w, double h, int deg) => switch (deg % 360) {
+      90 => P(h - p.y, p.x),
+      180 => P(w - p.x, h - p.y),
+      270 => P(p.y, w - p.x),
+      _ => p,
+    };
+
+List<double> _mul(List<double> a, List<double> b) => [
+      for (var r = 0; r < 3; r++)
+        for (var c = 0; c < 3; c++)
+          a[3 * r] * b[c] + a[3 * r + 1] * b[c + 3] + a[3 * r + 2] * b[c + 6],
+    ];
 
 /// 3x3 matris tersi.
 List<double> _inv(List<double> m) {

@@ -4,7 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/rec/pdf.dart';
 import '../core/rec/rec.dart';
 
-import '../core/geo/hom.dart';
+import 'detail.dart';
 import 'kit.dart';
 
 /// Sonuç ekranı. Hükmü değiştiren hiçbir öğe yoktur (yalnızca gösterim).
@@ -20,7 +20,7 @@ class Result extends StatelessWidget {
     final sim = res['sim'] == true;
     final files = (res['files'] as Map?) ?? {};
     String sha(String k) => (files[k] as String?)?.substring(0, 12) ?? '—';
-    P? p(dynamic j) => j == null ? null : P.fromJson(j as Map);
+    final box = crit.any((c) => c['key'] == 'kutu');
     final dur = (res['dur_s'] as num?)?.toDouble() ?? 0;
     return Scaffold(
       appBar: AppBar(title: Text('Sonuç · ${res['task_ad'] ?? ''}')),
@@ -29,6 +29,10 @@ class Result extends StatelessWidget {
         Expanded(
           child: ListView(padding: const EdgeInsets.all(16), children: [
             Center(child: Verdict(pass)),
+            if (res['approx'] == true) ...[
+              const SizedBox(height: 8),
+              const Center(child: Tag('Yaklaşık ölçüm (yedek mod)', null)),
+            ],
             const SizedBox(height: 8),
             Center(child: Text(res['why']?.toString() ?? '', textAlign: TextAlign.center)),
             const SizedBox(height: 16),
@@ -48,25 +52,20 @@ class Result extends StatelessWidget {
                 subtitle: Text('Ölçülen: ${c['deger']} · Eşik: ${c['esik']}'
                     '${(c['not'] ?? '').toString().isNotEmpty ? '\n${c['not']}' : ''}'),
               ),
-            const ListTile(
-              leading: Icon(Icons.info_outline),
-              title: Text('Kutu durumu'),
-              subtitle: Text('Otomatik doğrulanmadı (jüri gözlemi).'),
-            ),
+            if (!box)
+              const ListTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('Kutu durumu'),
+                subtitle: Text('Otomatik doğrulanmadı (jüri gözlemi).'),
+              ),
             const SizedBox(height: 8),
             Text('Olaylar', style: Theme.of(context).textTheme.titleMedium),
             ..._events(res['events']),
-            if (p(m['baslangic']) != null && p(m['son']) != null) ...[
-              const SizedBox(height: 8),
-              Text('İz', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              MapView(
-                w: ((res['calib']?['floor']?['w']) as num?)?.toDouble() ?? 200,
-                d: ((res['calib']?['floor']?['d']) as num?)?.toDouble() ?? 150,
-                trail: [p(m['baslangic'])!, p(m['son'])!],
-                pos: p(m['son']),
-              ),
-            ],
+            Detail(
+              id: '${res['id']}',
+              w: ((res['calib']?['floor']?['w']) as num?)?.toDouble() ?? 200,
+              d: ((res['calib']?['floor']?['d']) as num?)?.toDouble() ?? 170,
+            ),
             const SizedBox(height: 16),
             Text('Kayıt', style: Theme.of(context).textTheme.titleMedium),
             Text('Kimlik: ${res['id']}\n'
