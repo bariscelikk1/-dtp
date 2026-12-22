@@ -74,7 +74,7 @@ void main() {
     Future<bool> still(bool Function(double y) at) => till(() =>
         st.trk.pos != null && at(st.trk.pos!.y) && st.trk.mv == Mv.still, 40);
     Future<P> avg() async {
-      await wait(2500);
+      await till(() => st.robotAvg() != null, 8);
       return st.robotAvg()!.$1;
     }
 
