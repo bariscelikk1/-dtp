@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:camera/camera.dart';
+import 'package:camera_android_camerax/camera_android_camerax.dart';
+import 'package:camera_platform_interface/camera_platform_interface.dart' show CameraPlatform;
 
 import '../clock.dart';
 import 'det.dart';
@@ -12,6 +14,7 @@ class Cam {
   bool rec = false;
   bool? vidOk; // kayıt sırasında takip sürüyor mu? (null: denenmedi)
   int _got = 0; // gelen toplam kare
+  bool opening = false; // kayıt açılıyor, kare akışı kısa süre kesik
   int fps = 0;
   int _n = 0, _t0 = 0;
 
@@ -31,7 +34,19 @@ class Cam {
           Platform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
     );
     await ctl!.initialize();
+    await _noPhoto();
     await _stream();
+  }
+
+  /// Fotoğraf çekmiyoruz: Android'de o akışı kapat. Kalan üç akışı (önizleme,
+  /// video, analiz) orta sınıf telefonlar da birlikte taşıyabilir.
+  Future<void> _noPhoto() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final p = CameraPlatform.instance;
+      // ignore_for_file: invalid_use_of_visible_for_testing_member
+      if (p is AndroidCameraCameraX) await p.processCameraProvider?.unbind([p.imageCapture!]);
+    } catch (_) {} // olmazsa eklentinin varsayılanıyla devam
   }
 
   Future<void> _stream() async {
@@ -41,6 +56,7 @@ class Cam {
 
   void _on(CameraImage img) {
     final now = clock.ms();
+    if (rec) opening = false;
     _got++;
     _n++;
     if (now - _t0 >= 1000) {
@@ -66,13 +82,14 @@ class Cam {
   /// videodan önemlidir (log ve sonuç yine zaman damgalı yazılır).
   Future<void> startRec() async {
     if (vidOk == false) throw StateError('Bu telefonda kayıt sırasında takip yapılamıyor');
+    opening = true;
     if (ctl!.value.isStreamingImages) await ctl!.stopImageStream();
     try {
       await ctl!.startVideoRecording(onAvailable: _on);
       rec = true;
     } catch (_) {
       await _stream(); // kayıt açılamasa da takip sürsün
-      rec = false;
+      rec = opening = false;
       rethrow;
     }
     if (vidOk == true) return;
@@ -83,6 +100,7 @@ class Cam {
     vidOk = _got - n >= 3;
     if (vidOk == false) {
       await stopRec();
+      opening = false;
       throw StateError('Kayıt sırasında kare gelmiyor');
     }
   }

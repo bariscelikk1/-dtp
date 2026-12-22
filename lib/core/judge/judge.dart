@@ -45,6 +45,7 @@ class Smp {
   final double tilt;
   final int? bat;
   final P? box; // kutunun robota göre yeri (cm, robot çerçevesi)
+  final bool camOk; // false: kayıt açılırken kamera kısa süre kare vermiyor
   Smp({
     required this.t,
     this.p,
@@ -56,6 +57,7 @@ class Smp {
     required this.tilt,
     this.bat,
     this.box,
+    this.camOk = true,
   });
 }
 
@@ -87,9 +89,9 @@ class Judge {
   final Dir want; // Yönlendirme için İleri / Geri
   final Dock? dock;
 
-  Judge(this.task, this.c, {this.want = Dir.fwd, this.dock});
+  Judge(this.task, this.c, {this.want = Dir.fwd, this.dock, this.boxOn = false});
 
-  int n = 0, nSeen = 0, nTel = 0, tNow = 0;
+  int n = 0, nVis = 0, nSeen = 0, nTel = 0, tNow = 0;
   P? p0, pLast;
   double? yaw0;
   double path = 0, drift = 0;
@@ -104,8 +106,8 @@ class Judge {
   int? runAt, arrAt, chgAt, okAt;
   bool chgPrev = false, charged = false; // charged: istasyonda şarj doğrulandı
 
-  // kutu (ID 6): test başında görünüyorsa izlenir
-  bool boxOn = false, boxFell = false, boxGone = false;
+  // kutu (ID 6): test başlarken ya da ilk 5 s'de görünüyorsa izlenir
+  bool boxOn, boxFell = false, boxGone = false;
   P? box0;
   double boxOff = 0;
   int? _offAt, _goneAt;
@@ -143,6 +145,8 @@ class Judge {
     n++;
     tNow = s.t;
     if (s.telOk) nTel++;
+    // kayıt açılışındaki boşluk (en çok 4 s) görünürlük oranını bozmasın
+    if (s.camOk || s.p != null || s.t > 4000) nVis++;
     if (s.mv == Mv.fall) fell = true;
     if (s.p != null) {
       nSeen++;
@@ -158,11 +162,8 @@ class Judge {
       drift = max(drift, (s.p! - p0!).len);
     }
     if (s.dir == want) wantSeen++;
-    if (n == 1) {
-      chgPrev = s.chg;
-      box0 = s.box;
-      boxOn = s.box != null;
-    }
+    if (n == 1) chgPrev = s.chg;
+    if (s.box != null && s.t <= 5000) boxOn = true;
     if (boxOn) _box(s);
     if (s.chg && !chgPrev) chgAt ??= s.t;
     if (!s.chg && !charged) chgAt = null; // kısa darbe sayılmaz
@@ -232,7 +233,7 @@ class Judge {
     final b = s.box;
     if (b != null) {
       _goneAt = null;
-      final d = (b - box0!).len;
+      final d = (b - (box0 ??= b)).len;
       boxOff = max(boxOff, d);
       if (d > c.boxMax) {
         _offAt ??= s.t;
@@ -275,7 +276,7 @@ class Judge {
   /// Test bitince hüküm. [end]: manual / auto / timeout.
   Res finish(String end) {
     final cr = <Crit>[];
-    final vis = n == 0 ? 0.0 : nSeen / n;
+    final vis = nVis == 0 ? 0.0 : nSeen / nVis;
     final dur = tNow / 1000;
 
     cr.add(Crit('dusme', 'Denge kaybı yok', !fell, fell ? 'Düştü' : 'Yok', 'Yok'));

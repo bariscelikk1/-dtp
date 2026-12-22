@@ -108,6 +108,24 @@ void main() {
       expect(go((t) => t > 9000 && t < 11000 ? null : P.zero).pass, isTrue);
       expect(go((t) => t == 9000 ? const P(30, 0) : P.zero).pass, isTrue);
     });
+    test('Başta görünüp testte hiç görünmeyen kutu kalır', () {
+      final j = Judge(Task.stat, Cfg(), boxOn: true);
+      for (var t = 0; t <= 30000; t += 100) {
+        j.feed(smp(t, const P(100, 50)));
+      }
+      expect(j.finish('auto').pass, isFalse);
+    });
+    test('Kayıt açılırken gecikmeli ilk kare: kutu yine izlenir, görünürlük bozulmaz', () {
+      final j = Judge(Task.stat, Cfg());
+      for (var t = 0; t <= 30000; t += 100) {
+        final on = t >= 3900;
+        j.feed(Smp(t: t, p: on ? const P(100, 50) : null, yaw: 90, mv: Mv.still, dir: Dir.none,
+            telOk: true, chg: false, tilt: 0, box: on ? P.zero : null, camOk: on));
+      }
+      final r = j.finish('auto');
+      expect(r.pass, isTrue, reason: r.why);
+      expect(r.crit.any((c) => c.key == 'kutu'), isTrue);
+    });
     test('Kutu işaretçisi yoksa ölçüt eklenmez', () {
       final r = go((_) => null);
       expect(r.pass, isTrue);
