@@ -1,0 +1,23 @@
+# Denenmiş APK'yı (belirtilen derlemeden) herkese açık Release olarak yayınlar.
+name: yayin
+on:
+  push:
+    branches: [wifi]
+    paths: [.github/workflows/yayin.yml]
+permissions:
+  contents: write
+  actions: read
+env:
+  RUN: 51157545264
+  TAG: v0.1.0
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  yayin:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          gh run download $RUN -R $GITHUB_REPOSITORY -n cdtp-apk
+          mv app-release.apk CDTP.apk
+          sha256sum CDTP.apk
+          gh release create $TAG CDTP.apk -R $GITHUB_REPOSITORY --target 542523d0baac2f85dde3cf2706c7e09f3d0e1c10 --title "ÇDTP Değerlendirici 0.1.0" --notes "Android APK. Kurmadan önce telefondaki eski sürümü silin." \
+            || gh release upload $TAG CDTP.apk -R $GITHUB_REPOSITORY --clobber
