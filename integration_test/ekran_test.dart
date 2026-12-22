@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:video_player/video_player.dart';
 
 // Sanal telefonun kamerası robot.mp4'ü gösterir: robot 17 s durur, 7 s'de
 // 100 cm ileri gider, 20 s durur; video başa sarar.
@@ -133,7 +134,9 @@ void main() {
     await t.ensureVisible(find.byTooltip('Oynat'));
     await wait(500);
     await t.tap(find.byTooltip('Oynat'));
-    await wait(9000);
+    await wait(4000);
+    await t.ensureVisible(find.byType(VideoPlayer));
+    await wait(5000);
     await shot('07_video');
     await t.scrollUntilVisible(find.text('Hız – zaman'), 200,
         scrollable: find.byType(Scrollable).first);
