@@ -64,7 +64,7 @@ class _SetupState extends State<Setup> {
 
   void _mark(bool first) {
     final r = st.robotAvg();
-    if (r == null) return _say('Robot işaretçisi (ID 0) görülmüyor.');
+    if (r == null) return _say('Robot (ID 0) görünmüyor ya da hareket ediyor; durunca tekrar basın.');
     setState(() => first ? a = r.$1 : b = r.$1);
     _say(first ? 'A noktası kaydedildi' : 'B noktası kaydedildi');
   }
