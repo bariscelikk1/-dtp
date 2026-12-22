@@ -45,6 +45,7 @@ class _SetupState extends State<Setup> {
     final e = st.makeFloor(w, d);
     if (!mounted) return;
     setState(() => busy = false);
+    if (e == null) a = b = null; // eski zeminde ölçülen noktalar geçersiz
     _say(e ?? 'Zemin kuruldu ✓');
     if (e == null) setState(() => step = 2);
   }
@@ -58,6 +59,7 @@ class _SetupState extends State<Setup> {
     final e = st.makeApprox();
     if (!mounted) return;
     setState(() => busy = false);
+    if (e == null) a = b = null;
     _say(e ?? 'Yedek mod kuruldu ✓ (yaklaşık ölçüm)');
     if (e == null) setState(() => step = 2);
   }
@@ -170,7 +172,11 @@ class _SetupState extends State<Setup> {
                 onPressed: a == null || b == null
                     ? null
                     : () {
-                        final e = st.setScale(a!, b!, _num(realC) ?? 100);
+                        final real = _num(realC);
+                        if (real == null || real < 20) {
+                          return _say('Gerçek A–B mesafesini cm olarak yazın.');
+                        }
+                        final e = st.setScale(a!, b!, real);
                         if (e == null) a = b = null; // eski noktalar yeni katsayıyla kullanılmasın
                         _say(e ?? 'Ölçek kaydedildi ✓');
                       },

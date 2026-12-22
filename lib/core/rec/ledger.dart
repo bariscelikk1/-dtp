@@ -36,9 +36,36 @@ class Ledger {
     return strSha('${e['prev']}${canon(body)}');
   }
 
+  static Future<void> _last = Future.value(); // yazmalar sıraya girer
+
   /// Zincire yeni girdi ekler. [kind]: test / note / cfg.
   Future<Map<String, dynamic>> add(String kind, String id,
+      Map<String, String> files, {String? res, String? text}) {
+    final f = _last.then((_) => _add(kind, id, files, res: res, text: text));
+    _last = f.then((_) {}, onError: (_) {});
+    return f;
+  }
+
+  /// Yazarken uygulama kapandıysa yarım kalan son satırı ayrı dosyaya alır.
+  /// Tam (satır sonu olan) girdilere dokunmaz.
+  Future<void> heal() async {
+    if (!await file.exists()) return;
+    final s = utf8.decode(await file.readAsBytes(), allowMalformed: true);
+    if (s.isEmpty || s.endsWith('\n')) return;
+    final i = s.lastIndexOf('\n') + 1, part = s.substring(i);
+    var ok = false;
+    try {
+      ok = (jsonDecode(part) as Map)['hash'] != null;
+    } catch (_) {}
+    if (!ok) {
+      await File('${file.path}.yarim').writeAsString('$part\n', mode: FileMode.append);
+    }
+    await file.writeAsString(ok ? '$s\n' : s.substring(0, i), flush: true);
+  }
+
+  Future<Map<String, dynamic>> _add(String kind, String id,
       Map<String, String> files, {String? res, String? text}) async {
+    await heal();
     final all = await read();
     final prev = all.isEmpty ? zero : all.last['hash'] as String;
     final e = <String, dynamic>{
@@ -126,7 +153,9 @@ class Ledger {
       await for (final d in recs.list()) {
         if (d is! Directory) continue;
         if (!await File('${d.path}/result.json').exists() &&
-            !await File('${d.path}/log.csv').exists()) continue;
+            !await File('${d.path}/log.csv').exists()) {
+          continue;
+        }
         final id = d.uri.pathSegments.where((s) => s.isNotEmpty).last;
         if (!ids.contains(id)) return 'Kayıt $id zincirde yok';
       }

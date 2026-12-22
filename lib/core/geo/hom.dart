@@ -164,8 +164,32 @@ class Floor {
   P toPx(P cm) => apply(_hi, cm * (1 / k));
   late final List<double> _hi = _inv(h);
 
-  /// Robot düzlemindeki tek bir noktanın (kutu işaretçisi) düzeltilmiş konumu.
-  P at(P px) => apply(h, px) * k;
+  /// Kameranın düzlemdeki izdüşümü ve düzleme yüksekliği (odak varsayımıyla).
+  (P, double) camera(double fw, double fh, double foc) {
+    final f = foc * max(fw, fh), m = _hi; // cm → piksel
+    List<double> col(int i) =>
+        [(m[i] - fw / 2 * m[i + 6]) / f, (m[i + 3] - fh / 2 * m[i + 6]) / f, m[i + 6]];
+    double dot(List<double> a, List<double> b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    final a = col(0), b = col(1), t = col(2);
+    final l = 2 / (sqrt(dot(a, a)) + sqrt(dot(b, b)));
+    final r1 = [for (final x in a) x * l], r2 = [for (final x in b) x * l], o = [for (final x in t) x * l];
+    final r3 = [
+      r1[1] * r2[2] - r1[2] * r2[1],
+      r1[2] * r2[0] - r1[0] * r2[2],
+      r1[0] * r2[1] - r1[1] * r2[0]
+    ];
+    return (P(-dot(r1, o), -dot(r2, o)), dot(r3, o).abs());
+  }
+
+  /// Kutu işaretçisinin robota göre yeri (robot çerçevesinde, cm). Kutu robot
+  /// işaretçisinden [dh] cm yüksekteyse kameradan bakışta kayar; düzeltilir.
+  P box(P px, P robotPx, double yaw, double dh, (P, double) cam) {
+    final (n, ch) = cam;
+    final kb = approx ? k * (1 - dh / ch) : k - dh / ch;
+    final v = (apply(h, px) - n) * kb - (apply(h, robotPx) - n) * k;
+    final a = -yaw * pi / 180;
+    return P(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a));
+  }
 
   /// Yerdeki bir noktanın (zemin işaretçisi) dünya konumu.
   P ground(P px) => apply(h, px);

@@ -151,17 +151,21 @@ class Recs {
   }
 
   /// Uygulama test sırasında kapandıysa yarım kayıtları "kesintili — kaldı"
-  /// olarak mühürler (silinmez).
+  /// olarak mühürler (silinmez). Zincire girmemiş bir result.json'a
+  /// güvenilmez: hükmü ne olursa olsun kayıt "kaldı" mühürlenir.
   static Future<void> sealOrphans() async {
     final r = await root();
     final lg = await ledger();
-    await for (final e in r.list()) {
+    await lg.heal();
+    final ids = {for (final x in await lg.read()) if (x['kind'] == 'test') x['id']};
+    for (final e in await r.list().toList()) {
       if (e is! Directory) continue;
       final rf = File('${e.path}/result.json');
-      if (await rf.exists()) continue;
       final id = e.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      if (ids.contains(id)) continue;
+      if (await rf.exists()) await rf.rename('${e.path}/muhursuz.json');
       final files = <String, String>{};
-      for (final n in ['log.csv', 'video.mp4']) {
+      for (final n in ['log.csv', 'video.mp4', 'muhursuz.json']) {
         final f = File('${e.path}/$n');
         if (await f.exists()) files[n] = await fileSha(f);
       }

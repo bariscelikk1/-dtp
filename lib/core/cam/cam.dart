@@ -69,6 +69,32 @@ class Cam {
     onFrame?.call(Frame(img.width, img.height, p.bytesPerRow, bgra, p.bytes, now));
   }
 
+  /// Kare akışını geri getirir; olmuyorsa kamerayı kapatıp yeniden açar.
+  Future<void> _resume() async {
+    opening = false;
+    try {
+      if (ctl!.value.isRecordingVideo) throw StateError('kayıt kapanmadı');
+      await _stream();
+    } catch (_) {
+      final old = ctl;
+      ctl = null;
+      try {
+        await old?.dispose();
+      } catch (_) {}
+      try {
+        await init();
+      } catch (_) {} // Kurulum ekranı yeniden dener
+    }
+  }
+
+  /// Yeniden kurulumda odak ve pozlama yine otomatik olsun.
+  Future<void> unlock() async {
+    try {
+      await ctl?.setFocusMode(FocusMode.auto);
+      await ctl?.setExposureMode(ExposureMode.auto);
+    } catch (_) {}
+  }
+
   /// Odak ve pozlamayı kilitler (kurulum sonunda; destek yoksa sessiz geçer).
   Future<void> lock() async {
     try {
@@ -88,8 +114,8 @@ class Cam {
       await ctl!.startVideoRecording(onAvailable: _on);
       rec = true;
     } catch (_) {
-      await _stream(); // kayıt açılamasa da takip sürsün
       rec = opening = false;
+      await _resume(); // kayıt açılamasa da takip sürsün
       rethrow;
     }
     if (vidOk == true) return;
@@ -112,9 +138,7 @@ class Cam {
     try {
       return (await ctl!.stopVideoRecording()).path;
     } finally {
-      try {
-        await _stream();
-      } catch (_) {} // akış açılamasa da video yolu kaybolmasın
+      await _resume(); // video yolu kaybolmasın diye hata fırlatmaz
     }
   }
 

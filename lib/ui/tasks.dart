@@ -62,7 +62,9 @@ class _TasksState extends State<Tasks> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Ö5 oturumuna say (4 bağımsız deneme)'),
-                subtitle: Text(st.o5 == null || st.o5!.full
+                subtitle: Text(st.hub.sim || st.camSim
+                    ? 'Simülasyon denemeleri Ö5 oturumuna sayılmaz'
+                    : st.o5 == null || st.o5!.full
                     ? 'Başlatınca yeni oturum açılır'
                     : 'Açık oturum: ${st.o5!.ids.length}/4 deneme'),
                 value: st.useO5,
@@ -124,7 +126,7 @@ class _LiveState extends State<Live> {
   }
 
   void _watch() {
-    if (started && st.run == null && st.lastRes != null && mounted &&
+    if (started && !st.starting && st.run == null && st.lastRes != null && mounted &&
         (ModalRoute.of(context)?.isCurrent ?? false)) {
       started = false;
       Navigator.of(context).pushReplacement(
@@ -212,7 +214,14 @@ class _LiveState extends State<Live> {
           zoneR: st.cfg.zoneR,
           zoneAng: st.cfg.zoneAng,
         );
-        return Scaffold(
+        return PopScope(
+          canPop: !st.busy,
+          onPopInvokedWithResult: (did, _) {
+            if (did) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Test sürüyor. Önce "Testi Bitir"e basın.')));
+          },
+          child: Scaffold(
           appBar: AppBar(
             title: Text('${taskTr[widget.task]} · Modül ${taskMod[widget.task]}'),
             actions: [
@@ -245,6 +254,7 @@ class _LiveState extends State<Live> {
               }),
             ),
           ]),
+          ),
         );
       },
     );
