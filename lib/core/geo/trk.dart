@@ -164,6 +164,7 @@ class Trk {
     } else {
       dir = Dir.none;
     }
-    if (dir != Dir.none) lastDir = dir;
+    // dururken kalan titreşim son yönü değiştirmesin
+    if (dir != Dir.none && (_mot == Mv.turn || spd >= c.spdOn)) lastDir = dir;
   }
 }
