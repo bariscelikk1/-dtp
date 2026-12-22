@@ -93,7 +93,6 @@ void main() {
     debugPrint('SONUC kayitta takip=${await st.cam.tryRec()}');
     await wait(1500);
     await back();
-    st.cfg.visMin = 0.6; // sanal telefon yavaş; gerçek eşik 0,9
 
     await tap('Test Başlat');
     await tap('Robot Yönlendirmesi');
@@ -102,6 +101,9 @@ void main() {
     await till(() => st.trk.pos != null && st.trk.pos!.y > 90);
     expect(await still((y) => y < 50), isTrue);
     await tap('Testi Başlat');
+    await wait(4000);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 1500));
+    await shot('05a_test_basi');
     await till(() => st.trk.pos != null && st.trk.pos!.y > 70, 30);
     await t.drag(find.byType(Scrollable).first, const Offset(0, 1500));
     await shot('05_test_kamera');
@@ -118,14 +120,21 @@ void main() {
     debugPrint('SONUC dogrula=${await Recs.check(rec.id)} ${await Recs.verify()}');
     await t.scrollUntilVisible(find.byTooltip('Oynat'), 200,
         scrollable: find.byType(Scrollable).first);
+    final ext = Directory('/sdcard/Android/data/edu.ytu.cdtp.cdtp_eval/files');
+    await ext.create(recursive: true);
+    await rec.video.copy('${ext.path}/v.mp4');
+    await rec.log.copy('${ext.path}/log.csv');
+    await t.ensureVisible(find.byTooltip('Oynat'));
+    await wait(500);
     await t.tap(find.byTooltip('Oynat'));
-    await wait(5000);
+    await wait(9000);
     await shot('07_video');
     await t.scrollUntilVisible(find.text('Hız – zaman'), 200,
         scrollable: find.byType(Scrollable).first);
     await t.drag(find.byType(Scrollable).first, const Offset(0, -250));
     await shot('08_grafik');
     expect(r['verdict'], 'gecti');
+    expect((r['crit'] as List).any((c) => c['key'] == 'kutu' && c['ok'] == true), isTrue);
     expect(await File(rec.video.path).length(), greaterThan(50000));
     await back();
     if (find.text('Geçmiş Testler').evaluate().isEmpty) await back();
