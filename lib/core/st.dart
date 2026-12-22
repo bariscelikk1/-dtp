@@ -379,10 +379,20 @@ class Run {
         final d = s < 3 ? 0.0 : min(100.0, (s - 3) * 25);
         p = P(100, 20 + d + sin(s * 3) * 0.5);
       case Task.sarj:
-      case Task.but:
         final d = s < 3 ? 0.0 : min(30.0, (s - 3) * 10);
         p = P(100, 20 + d);
         if (d >= 30 && st.hub.src is SimTel) (st.hub.src as SimTel).chg = true;
+      case Task.but:
+        // bekle, ~1 m git, hedefte dur, istasyona (100,50) dön ve şarj ol
+        final c1 = c.waitStart + 1; // kalkış
+        final c2 = c1 + 4 + c.waitGoal + 2; // dönüş başlangıcı
+        final d = s < c1
+            ? 0.0
+            : s < c2
+                ? min(100.0, (s - c1) * 25)
+                : max(0.0, 100 - (s - c2) * 25);
+        p = P(100, 50 + d);
+        if (s > c2 + 4.5 && st.hub.src is SimTel) (st.hub.src as SimTel).chg = true;
     }
     st.trk.feed(clock.ms(), p, y);
   }
