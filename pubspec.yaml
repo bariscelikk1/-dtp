@@ -1,7 +1,7 @@
 name: cdtp_eval
 description: YTÜ ÇDTP Grup 83 – Modül D mobil değerlendirme uygulaması.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
