@@ -98,6 +98,22 @@ void main() {
     await wait(1500);
     await back();
 
+    // ---------- canlı takip (test yok) ----------
+    await still((y) => y < 50);
+    await tap('Canlı Takip');
+    await till(() => st.trk.pos != null && st.trk.pos!.y < 50, 60);
+    await still((y) => y < 50);
+    st.clearLive();
+    expect(await still((y) => y > 90), isTrue);
+    await wait(1500);
+    final net = (st.trk.pos! - st.trail.first).len;
+    debugPrint('SONUC canli net=$net yol=${st.livePath} kayma=${st.shift.toJson()} kayit=${(await Recs.all()).length}');
+    await shot('03b_canli');
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -700));
+    await shot('03c_canli_harita');
+    expect(net, closeTo(100, 4));
+    await back();
+
     await tap('Test Başlat');
     await tap('Robot Yönlendirmesi');
     await shot('04_gorev');
@@ -200,6 +216,11 @@ void main() {
     await shot('09_ayarlar');
     expect(st.simOn, isTrue);
     await tap('Açık');
+    await back();
+    await tap('Canlı Takip');
+    await wait(7000);
+    await shot('09b_canli_sim');
+    expect(st.livePath, greaterThan(80));
     await back();
     for (final (ad, i) in [('Statik Denge', 0), ('Robot Yönlendirmesi', 1), ('Şarj Etme', 2), ('Bütünleşik Görev', 3)]) {
       await tap('Test Başlat');
