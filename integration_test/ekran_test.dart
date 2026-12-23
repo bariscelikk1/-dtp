@@ -58,6 +58,14 @@ void main() {
     }
 
     app.main();
+    final old = FlutterError.onError;
+    FlutterError.onError = (d) {
+      debugPrint('SONUC HATA ${d.exception.runtimeType} ${d.exception}');
+      debugPrint('${d.stack}');
+      old?.call(d);
+    };
+    addTearDown(() => FlutterError.onError = old);
+    try {
     await wait(6000);
     await b.convertFlutterSurfaceToImage();
     await shot('01_ana');
@@ -243,5 +251,13 @@ void main() {
     await tap('Geçmiş Testler');
     await wait(3000);
     await shot('11_gecmis');
+    } catch (e, k) {
+      debugPrint('SONUC DURDU $e');
+      debugPrint('$k');
+      await b.takeScreenshot('99_durdu');
+      rethrow;
+    } finally {
+      FlutterError.onError = old;
+    }
   }, timeout: const Timeout(Duration(minutes: 14)));
 }
