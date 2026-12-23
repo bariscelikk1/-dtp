@@ -124,7 +124,7 @@ class CamPaint extends CustomPainter {
 
     final f = sim ? St.simFloor : st.floor;
     // --- robotun izi (yalnız test sürerken; harita sonrasını da gösterir) ---
-    if (f != null && st.run != null && st.trail.length > 1) {
+    if (f != null && (st.run != null || st.live) && st.trail.length > 1) {
       c.drawPath(Path()..addPolygon([for (final p in st.trail) o(f.toPx(p))], false), line(accent, 3));
     }
 
@@ -136,10 +136,10 @@ class CamPaint extends CustomPainter {
     for (final m in sim ? const <Never>[] : st.marks) {
       if (m.id >= 1 && m.id <= 4) {
         poly(m.c, line(floorC, 2));
-        label('${m.id}', o(m.mid) + const Offset(8, -18), floorC);
+        label('ID ${m.id}', o(m.mid) + const Offset(8, -18), floorC);
       } else if (m.id == 6) {
         poly(m.c, line(accent, 3), grow: 1.3);
-        label('Kutu', o(m.mid) + const Offset(10, -20), accent);
+        label('ID 6 kutu', o(m.mid) + const Offset(10, -20), accent);
       }
     }
 
@@ -159,6 +159,8 @@ class CamPaint extends CustomPainter {
     if (box == null) return;
     poly(box, line(Colors.black54, 6), grow: sim ? 1 : 1.5);
     poly(box, line(robotC, 3), grow: sim ? 1 : 1.5);
+    final bc = o(center(box)), rr = [for (final q in box) (o(q) - bc).distance].reduce(max);
+    label('ID 0', bc + Offset(-rr * 1.5 - 34, -8), robotC);
     if (f == null || pos == null || yaw == null) return;
     final a = yaw * pi / 180, d = P(cos(a), sin(a));
     final p0 = o(f.toPx(pos)), p1 = o(f.toPx(pos + d * 22));

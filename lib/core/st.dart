@@ -59,6 +59,58 @@ class St extends ChangeNotifier {
   Run? run;
   Map<String, dynamic>? lastRes;
   final trail = <P>[]; // canlı iz (cm)
+  bool live = false; // Canlı Takip ekranı açık
+  double livePath = 0; // canlı takipte gidilen yol (cm)
+  Timer? _liveT;
+
+  /// Test olmadan takip. Kamera simülasyonunda robot daire çizer.
+  void startLive() {
+    if (busy) return;
+    live = true;
+    trk = Trk(cfg);
+    trail.clear();
+    livePath = 0;
+    _liveT?.cancel();
+    _liveT = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!camSim || busy) return;
+      final t = clock.ms(), a = t / 1000 * 0.5;
+      trk.feed(t, P(100 + 45 * cos(a), 85 + 45 * sin(a)), wrap(a * 180 / pi + 90));
+      _liveAdd();
+      notifyListeners();
+    });
+  }
+
+  void stopLive() {
+    live = false;
+    _liveT?.cancel();
+    if (busy) return;
+    trail.clear();
+    trk = Trk(cfg);
+  }
+
+  void clearLive() {
+    trail.clear();
+    livePath = 0;
+    notifyListeners();
+  }
+
+  void _liveAdd() {
+    final p = trk.pos;
+    if (!live || busy || p == null) return;
+    final d = trail.isEmpty ? 0.0 : (p - trail.last).len;
+    if (trail.isNotEmpty && d <= 1) return; // titreşim birikmesin
+    trail.add(p);
+    livePath += d;
+    if (trail.length > 3000) trail.removeAt(1); // ilk nokta (başlangıç) kalsın
+  }
+
+  /// Robot işaretçisi yerden yüksekte olduğu için konum sabit kayar.
+  /// Mesafeyi etkilemez; haritada köşelere göre doğru yeri göstermek içindir.
+  P get shift {
+    final f = floor;
+    if (camSim || f == null || f.approx) return P.zero;
+    return (_camPos ??= f.camera(fw, fh, cfg.foc)).$1 * (1 - f.k);
+  }
   O5? o5; // açık Ö5 oturumu (yalnız Bütünleşik Görev)
   bool useO5 = false;
 
@@ -208,6 +260,7 @@ class St extends ChangeNotifier {
         boxOff = f.box(m.mid, r.mid, y, cfg.boxDh, _camPos ??= f.camera(fw, fh, cfg.foc));
         _boxAt = t;
       }
+      _liveAdd();
     } else {
       trk.feed(t, null, null);
     }
@@ -270,6 +323,8 @@ class St extends ChangeNotifier {
     _camPos = null;
     boxOff = null;
     trk = Trk(cfg);
+    trail.clear();
+    livePath = 0;
     dock = null; // zemin değişti, eski şarj konumu geçersiz
     phoneMoved = false;
     _moved = 0;
@@ -310,6 +365,8 @@ class St extends ChangeNotifier {
     }
     f.k = k;
     f.cal = true;
+    trail.clear();
+    livePath = 0;
     _robotBuf.clear();
     dock = null; // eski ölçekle öğretilen şarj konumu geçersiz
     _saveSetup();
