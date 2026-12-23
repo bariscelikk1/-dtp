@@ -165,3 +165,7 @@ kararlarının hiçbiri bu turda değiştirilmedi.
 - Uçtan uca deneme `ekran` dalında: sanal Android kamerasına `tool/ekran/robot.mp4` verilir.
 - Açık: gerçek telefon ve gerçek robotla denenmedi; yatay tutuşta bindirme gerçek cihazda bakılmalı; robot `chg`/`bat` göndermiyor; zincirin sonu, kayıt klasörüyle birlikte tamamen silinirse yakalanamaz.
 - Jüri testinde komut eldivenden verilmeli (şartname §5.1: telefondan elle komut kabul edilmez).
+
+## Canlı Takip (24.12.2026, sürüm 0.2.0)
+- `lib/ui/watch.dart`: test ve robot bağlantısı olmadan kamera, iz, harita, konum, yön, mesafe. Kayıt tutmaz.
+- Sanal telefon kamerasında 100 cm hareket 100,2 cm ölçüldü. Gerçek telefonda denenecek.
