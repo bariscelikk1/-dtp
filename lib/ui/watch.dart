@@ -12,13 +12,13 @@ import 'kit.dart';
 import 'setup.dart';
 
 /// Test başlatmadan takip: robot bağlantısı gerekmez, kayıt tutulmaz.
-class Live extends StatefulWidget {
-  const Live({super.key});
+class Watch extends StatefulWidget {
+  const Watch({super.key});
   @override
-  State<Live> createState() => _LiveState();
+  State<Watch> createState() => _WatchState();
 }
 
-class _LiveState extends State<Live> {
+class _WatchState extends State<Watch> {
   @override
   void initState() {
     super.initState();

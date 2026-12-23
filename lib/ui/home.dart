@@ -5,11 +5,12 @@ import '../main.dart';
 import 'conn.dart';
 import 'hist.dart';
 import 'kit.dart';
-import 'live.dart';
+
 import 'o5page.dart';
 import 'settings.dart';
 import 'setup.dart';
 import 'tasks.dart';
+import 'watch.dart';
 
 class Home extends StatelessWidget {
   const Home({super.key});
@@ -60,7 +61,7 @@ class Home extends StatelessWidget {
                 _btn(context, Icons.play_circle_fill, 'Test Başlat',
                     'Görev seç, ön koşulları kontrol et, testi çalıştır', const Tasks(), main: true),
                 _btn(context, Icons.my_location, 'Canlı Takip',
-                    'Robotu kamerayla izle: konum, yön, mesafe. Test ve bağlantı gerekmez', const Live()),
+                    'Robotu kamerayla izle: konum, yön, mesafe. Test ve bağlantı gerekmez', const Watch()),
                 _btn(context, Icons.bluetooth, 'Robot Bağlantısı',
                     'Tarama, bağlanma, canlı şarj ve eğim, simülasyon', const ConnPage()),
                 _btn(context, Icons.tune, 'Kurulum',
