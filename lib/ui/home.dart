@@ -5,7 +5,6 @@ import '../main.dart';
 import 'conn.dart';
 import 'hist.dart';
 import 'kit.dart';
-
 import 'o5page.dart';
 import 'settings.dart';
 import 'setup.dart';

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../core/geo/hom.dart';
 import '../core/geo/trk.dart';
 import '../core/judge/judge.dart' show f1;
 import '../core/st.dart';
