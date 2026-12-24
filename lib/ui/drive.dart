@@ -19,6 +19,7 @@ const _modes = {
   'balance': ('Denge', 'Yalnız dengede durur, itilirse yerini korumaz.'),
   'glove': ('Adım adım', 'Her basış bir hareket: ileri/geri 50 cm, sağ/sol 90°.'),
   'drive': ('Sürüş', 'Tuşu basılı tut, gider. Bırakınca durur.'),
+  'hand': ('Eldiven', 'Robotu eldiven sürer. Puanlanan testlerde bunu kullanın.'),
 };
 
 class _DriveState extends State<Drive> with WidgetsBindingObserver {
@@ -165,6 +166,7 @@ class _DriveState extends State<Drive> with WidgetsBindingObserver {
           if (held.isNotEmpty) _go(b);
         }),
       ],
+      if (b.hand) _glove(b),
       const SizedBox(height: 8),
       _more(context, b),
     ];
@@ -244,8 +246,19 @@ class _DriveState extends State<Drive> with WidgetsBindingObserver {
       if (g is Map)
         ExpansionTile(
           title: const Text('Denge ayarları (PID)'),
-          subtitle: const Text('Robot kapanınca eski haline döner'),
+          subtitle: const Text('Değişiklik kaydedilmezse robot kapanınca kaybolur'),
           children: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                _small('Robota kalıcı kaydet', b.ota ? null : () => b.send('gains save')),
+                _small('Varsayılana dön', b.ota ? null : () => b.send('gains default')),
+              ]),
+            ),
+            if (const ['', 'Kayıt bekliyor: motorlar kapanınca yazılacak.', 'Ayarlar robotta kayıtlı.',
+                  'Kayıt yazılamadı.'].elementAtOrNull(b.val('gainSave').round()) case final String t
+                when t.isNotEmpty)
+              Text(t),
             for (final e in g.entries)
               ListTile(
                 dense: true,
@@ -283,6 +296,77 @@ class _DriveState extends State<Drive> with WidgetsBindingObserver {
       ),
     ]);
   }
+
+  /// Eldiven: üç yön bir kez öğretilir, sonra etkinleştirilir.
+  Widget _glove(Ctl b) {
+    final on = b.flag('handOnline'), en = b.flag('handEnabled'), rdy = b.flag('handReady');
+    final n = b.val('handStage').round(), free = on && !b.ota && !b.calOn;
+    final lv = b.val('handSpeedLimit', 0.2) * 100, ly = b.val('handYawLimit', 0.3) * 57.3;
+    void lim(double x, double y) =>
+        b.send('hand limits ${(x / 100).toStringAsFixed(2)} ${(y / 57.3).toStringAsFixed(2)}');
+    final f = b.val('handF'), r = b.val('handR'), big = f.abs() > r.abs() ? f.abs() : r.abs();
+    final dir = big <= 10
+        ? 'Dur'
+        : [
+            if (f.abs() > 0.3 * big) f > 0 ? 'İleri' : 'Geri',
+            if (r.abs() > 0.3 * big) r > 0 ? 'Sağ' : 'Sol',
+          ].join(' + ');
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            Tag(on ? 'Eldiven bağlı' : 'Eldivenden veri yok', on),
+            if (on) Tag(rdy ? 'Eldiven sürüyor' : en ? 'Eli düz tutun' : 'Eldiven kapalı', rdy ? true : null),
+            if (on && n == 3) Tag('El: $dir', true),
+          ]),
+          const SizedBox(height: 10),
+          if (n < 3)
+            Text([
+              'Eli düz ve yatay tutup 1\'e basın.',
+              'Parmak uçlarını aşağı eğip 2\'ye basın.',
+              'Elin sağ kenarını aşağı eğip 3\'e basın.',
+            ][n < 0 ? 0 : n])
+          else
+            FilledButton(
+              onPressed: en
+                  ? () => b.send('hand off')
+                  : free
+                      ? () => b.send('hand on')
+                      : null,
+              child: Text(en ? 'Eldiveni kapat' : 'Eldiveni aç', style: const TextStyle(fontSize: 17)),
+            ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            _small('1 Düz el', free && !b.armed ? () => b.send('hand flat') : null),
+            _small('2 Ön', free && !b.armed && n == 1 ? () => b.send('hand front') : null),
+            _small('3 Sağ', free && !b.armed && n == 2 ? () => b.send('hand right') : null),
+            _small('Merkezle', free && !en && n == 3 ? () => b.send('hand center') : null),
+          ]),
+          if (b.armed) const Text('Yön öğretmek için önce motorları kapatın.'),
+          const SizedBox(height: 8),
+          _lim('Hız', lv, 5, b.val('maxSpeed', 0.4) * 50, 'cm/s', (x) => lim(x, ly)),
+          _lim('Dönüş', ly, 57.3 * 0.05, b.val('maxYawRate', 0.6) * 57.3 / 2, '°/s', (y) => lim(lv, y)),
+          const Text('Bu ekrandan test ekranına geçebilirsiniz, eldiven çalışmaya devam eder. '
+              'Uygulamayı kapatmayın: bağlantı kesilirse robot eldivenden çıkar.'),
+        ]),
+      ),
+    );
+  }
+
+  /// Azalt / artır düğmeli ayar; robotun bildirdiği değeri gösterir.
+  Widget _lim(String t, double x, double d, double max, String u, void Function(double) f) => Row(children: [
+        Expanded(child: Text('$t: ${x.round()} $u')),
+        IconButton(
+            tooltip: '$t azalt',
+            onPressed: x > d + 0.1 ? () => f((x - d).clamp(0, max).toDouble()) : null,
+            icon: const Icon(Icons.remove_circle_outline)),
+        IconButton(
+            tooltip: '$t artır',
+            onPressed: x < max - 0.1 ? () => f((x + d).clamp(0, max).toDouble()) : null,
+            icon: const Icon(Icons.add_circle_outline)),
+      ]);
 
   Widget _small(String t, VoidCallback? f) => OutlinedButton(onPressed: f, child: Text(t));
 
@@ -397,13 +481,15 @@ class _Need extends StatelessWidget {
   Widget build(BuildContext context) => const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Telefon ve robot aynı Wi-Fi ağında olmalı. İnternet gerekmez.'),
+          Text('Telefonun Wi-Fi ayarından robotun kendi ağına bağlanın:\n'
+              'Ağ: Denge-Sadik\nŞifre: SadikDenge2026\n'
+              '"İnternet yok" derse bağlı kalmayı seçin. Aynı hotspot\'ta olmak da yeter.'),
           SizedBox(height: 12),
           WifiBox(),
           SizedBox(height: 16),
           Text('Bulunamazsa:\n'
-              '• Hotspot 2,4 GHz olsun (iPhone: "Uyumluluğu Artır").\n'
-              '• Android mobil veriye geçiyorsa mobil veriyi kapatın.\n'
+              '• Mobil veriyi kapatın, telefon robotun ağında kalsın.\n'
+              '• Hotspot kullanıyorsanız 2,4 GHz olsun.\n'
               '• Robotu kapatıp açın, 10 saniye bekleyin.'),
         ],
       );
@@ -434,7 +520,7 @@ class _WifiBoxState extends State<WifiBox> {
     });
     String? h;
     try {
-      h = await findBot(first: {st.host, 'robot.local', '192.168.4.1'}.toList());
+      h = await findBot(first: {st.host, ...botHosts}.toList());
     } catch (_) {}
     if (h != null) await st.wifi(h);
     if (!mounted) return;
@@ -469,7 +555,7 @@ class _WifiBoxState extends State<WifiBox> {
                 controller: c,
                 autocorrect: false,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(labelText: 'Ya da adresi yazın (robot.local veya IP)'),
+                decoration: const InputDecoration(labelText: 'Ya da adresi yazın'),
               ),
             ),
             const SizedBox(width: 8),

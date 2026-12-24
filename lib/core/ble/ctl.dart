@@ -59,6 +59,8 @@ class Ctl extends ChangeNotifier {
   String get mode => s?['mode'] is String ? s!['mode'] as String : '';
   String? get fault => s?['fault'] is String && s!['fault'] != 'none' ? s!['fault'] as String : null;
   bool get moving => _go != null;
+  bool get hand => mode == 'hand'; // eldiven modu
+  bool flag(String k) => s?[k] == true || s?[k] == 1;
   bool get ready => fresh && armed && !ota;
   double val(String k, [double d = 0]) => (s?[k] as num?)?.toDouble() ?? d;
 
@@ -120,7 +122,13 @@ class Ctl extends ChangeNotifier {
   void stop() => _urgent('stop');
 
   /// Ekran kapanırken / telefon kilitlenirken: biz sürüyorsak durdur.
+  /// Eldiven modunda durdurma: robot kalp atışı kesilince (2,5 s) eldivenden
+  /// çıkıyor; test ekranındayken de bağ sürmeli.
   void leave() {
+    if (hand) {
+      _q.clear();
+      return;
+    }
     final on = moving || own;
     _go = null;
     _q.clear();
@@ -155,7 +163,7 @@ class Ctl extends ChangeNotifier {
   Future<void> _tick() async {
     if (_busy || _dead) return;
     if (_go != null && !(ready && mode == 'drive')) _go = null; // bağlantı dondu
-    if (own && !view) return leave(); // geç gelen cevap kumandayı bizde bırakmasın
+    if (own && !view && !hand) return leave(); // geç gelen cevap kumandayı bizde bırakmasın
     final tok = _tok, now = clock.ms();
     if (tok == null) return;
     String? c;
@@ -174,7 +182,7 @@ class Ctl extends ChangeNotifier {
     try {
       if (beat) {
         _beatAt = now;
-        final r = await _post('heartbeat', {'client': tok});
+        final r = await _post('heartbeat', {'client': tok}, 900);
         own = own && r['control'] == true;
       } else {
         final r = await _post('command', {'client': tok, 'id': '$id', 'cmd': c!});
@@ -185,7 +193,9 @@ class Ctl extends ChangeNotifier {
       }
     } catch (e) {
       // araya giren durdurma eski komutu düşürür: beklenen durum
-      if (!_dead && (beat || id > _stopId)) {
+      // atlanan kalp atışı: süre dolmadan yenisi gider, kumandayı bırakma
+      final skip = beat && e is! CtlErr;
+      if (!_dead && !skip && (beat || id > _stopId)) {
         _go = null;
           _q.clear();
         own = false;
@@ -197,7 +207,7 @@ class Ctl extends ChangeNotifier {
     }
   }
 
-  Future<Map> _post(String path, Map<String, String> body) async {
+  Future<Map> _post(String path, Map<String, String> body, [int ms = 2000]) async {
     Future<Map> run() async {
       final b = utf8.encode(Uri(queryParameters: body).query);
       final r = await _http.postUrl(Uri.parse('http://$host/api/$path'));
@@ -216,7 +226,7 @@ class Ctl extends ChangeNotifier {
       return j is Map ? j : {};
     }
 
-    return run().timeout(const Duration(seconds: 2));
+    return run().timeout(Duration(milliseconds: ms));
   }
 
   Future<void> close() async {
@@ -230,10 +240,14 @@ class Ctl extends ChangeNotifier {
   }
 }
 
-/// Aynı ağdaki robotu arar: robot.local, robotun kendi ağı, sonra tüm adresler.
-Future<String?> findBot({int port = 80, List<String> first = const ['robot.local', '192.168.4.1']}) async {
-  for (final h in first) {
-    if (await isBot(h, port: port, ms: 1500)) return h;
+/// Robotun bilinen adresleri: kendi ağı, ortak ağdaki adı, eski adı.
+const botHosts = ['192.168.4.1', 'denge-sadik.local', 'robot.local'];
+
+/// Aynı ağdaki robotu arar: önce bilinen adresler, sonra ağdaki tüm adresler.
+Future<String?> findBot({int port = 80, List<String> first = botHosts}) async {
+  final ok = await Future.wait([for (final h in first) isBot(h, port: port, ms: 1500)]);
+  for (var i = 0; i < first.length; i++) {
+    if (ok[i]) return first[i];
   }
   final nets = <String>{};
   for (final n in await NetworkInterface.list(type: InternetAddressType.IPv4)) {

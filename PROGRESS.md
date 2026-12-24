@@ -172,7 +172,9 @@ kararlarının hiçbiri bu turda değiştirilmedi.
 
 ## Kumanda (0.3.0)
 - `lib/ui/drive.dart` (ekran), `lib/core/ble/ctl.dart` (komutlar): robotun web sayfasındaki kontrol artık uygulamada. Aynı API; robot kodu değişmedi.
-- Robotu ağda bulma (`findBot`): son adres, robot.local, 192.168.4.1, sonra yerel ağdaki tüm adresler.
+- Robotu ağda bulma (`findBot`): son adres, 192.168.4.1, denge-sadik.local, robot.local, sonra yerel ağdaki tüm adresler.
 - Güvenlik: parmak kalkınca, ekrandan çıkınca, uygulama arkaya geçince `stop`; veri 1,8 s donarsa sürüş kesilir; durdurma cevapsız kalırsa tekrar dener ve uyarır.
-- `test/ctl_test.dart` + `test/fake_bot.dart`: robot sunucusunun taklidiyle 10 test. Gerçek robotta denenecek.
+- `test/ctl_test.dart` + `test/fake_bot.dart`: robot sunucusunun taklidiyle 11 test. Gerçek robotta denenecek.
 - Ö testlerinde sürüş eldivenden olmalı; Kumanda hazırlık, deneme ve yedek içindir.
+- 24.12 robot kodu (DengeGPIO_Sadik): robotun kendi ağı `Denge-Sadik` (192.168.4.1) hep açık, ayrıca kayıtlı hotspot'a bağlanır. Eldiven modu (`mode hand`) panelden açılıyor ve kumanda kalp atışı 2,5 s kesilince robot bu moddan çıkıyor; bu yüzden uygulama test ekranında da kalp atışını sürdürür.
+- Robotun kodunda pil (GPIO36) ve dock (GPIO39) pinleri tanımlı ama okunmuyor: `bat`/`chg` hâlâ gelmiyor.
