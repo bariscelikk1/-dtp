@@ -116,7 +116,7 @@ class _DriveState extends State<Drive> with WidgetsBindingObserver {
   List<Widget> _info(BuildContext context, Ctl b) {
     if (b.s == null || !b.fresh) {
       return [
-        Tag(st.hub.conn == Conn.on ? 'Veri gecikiyor' : 'Robota bağlanılıyor…', null),
+        Wrap(children: [Tag(st.hub.conn == Conn.on ? 'Veri gecikiyor' : 'Robota bağlanılıyor…', null)]),
         const SizedBox(height: 12),
         const _Need(),
       ];
