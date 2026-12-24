@@ -1,4 +1,4 @@
-# Denenmiş APK'yı (belirtilen derlemeden) herkese açık Release olarak yayınlar.
+# Denenmiş APK'yı (belirtilen derlemeden) taslak Release olarak hazırlar; herkese açık değildir.
 name: yayin
 on:
   push:
@@ -8,8 +8,8 @@ permissions:
   contents: write
   actions: read
 env:
-  RUN: 51157545264
-  TAG: v0.1.0
+  RUN: 51584081538
+  TAG: v0.3.0
   GH_TOKEN: ${{ github.token }}
 jobs:
   yayin:
@@ -19,5 +19,5 @@ jobs:
           gh run download $RUN -R $GITHUB_REPOSITORY -n cdtp-apk
           mv app-release.apk CDTP.apk
           sha256sum CDTP.apk
-          gh release create $TAG CDTP.apk -R $GITHUB_REPOSITORY --target 542523d0baac2f85dde3cf2706c7e09f3d0e1c10 --title "ÇDTP Değerlendirici 0.1.0" --notes "Android APK. Kurmadan önce telefondaki eski sürümü silin." \
+          gh release create $TAG CDTP.apk -R $GITHUB_REPOSITORY --target 002714b5de2f9f98c0903c9a39df4e251781d268 --draft --title "ÇDTP Değerlendirici 0.3.0" --notes "Android APK. Kurmadan önce telefondaki eski sürümü silin." \
             || gh release upload $TAG CDTP.apk -R $GITHUB_REPOSITORY --clobber
