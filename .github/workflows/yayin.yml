@@ -19,5 +19,5 @@ jobs:
           gh run download $RUN -R $GITHUB_REPOSITORY -n cdtp-apk
           mv app-release.apk CDTP.apk
           sha256sum CDTP.apk
-          gh release create $TAG CDTP.apk -R $GITHUB_REPOSITORY --target de8bd01790eb438a34097e2964a866bb30829767 --draft --title "ÇDTP Değerlendirici 0.3.1" --notes "Android APK. Kurmadan önce telefondaki eski sürümü silin." \
+          gh release create $TAG CDTP.apk -R $GITHUB_REPOSITORY --target 002714b5de2f9f98c0903c9a39df4e251781d268 --draft --title "ÇDTP Değerlendirici 0.3.1" --notes "Android APK (kaynak: de8bd01). Kurmadan önce telefondaki eski sürümü silin." \
             || gh release upload $TAG CDTP.apk -R $GITHUB_REPOSITORY --clobber
