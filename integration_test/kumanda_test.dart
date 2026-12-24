@@ -89,6 +89,14 @@ void main() {
     }
     expect(f.stage, 3);
     await tap('Motorları aç');
+    void dbg(String a) => debugPrint('SONUC $a mod=${f.mode} arm=${f.armed} stage=${f.stage} on=${f.handOn} '
+        'sahip=${f.owner} kalp=${f.beats} ctl=${st.bot?.mode}/${st.bot?.own}/${st.bot?.view}/${st.bot?.fresh} '
+        'msg=${st.bot?.msg} son=${f.cmds.skip(f.cmds.length > 8 ? f.cmds.length - 8 : 0).toList()}');
+    dbg('arm sonrasi');
+    await shot('k7a_eldiven');
+    dbg('goruntu sonrasi');
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -260));
+    await shot('k7a2_eldiven');
     await tap('Eldiveni aç');
     expect(f.handOn, isTrue);
     await tap('Eldiven sürüyor');

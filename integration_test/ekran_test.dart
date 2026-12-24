@@ -89,7 +89,10 @@ void main() {
 
     st.startFloor();
     await wait(3000);
+    st.markZ = 15; // videodaki gerçek yükseklik
     expect(st.makeFloor(90, 150), isNull);
+    debugPrint('SONUC otomatik k=${st.floor!.k} cal=${st.floor!.cal} (beklenen 0,912)');
+    expect(st.floor!.k, closeTo(0.912, 0.02));
     st.setFront(90);
     Future<bool> still(bool Function(double y) at) => till(() =>
         st.trk.pos != null && at(st.trk.pos!.y) && st.trk.mv == Mv.still, 60);
