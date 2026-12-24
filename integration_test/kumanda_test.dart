@@ -39,11 +39,9 @@ void main() {
     await wait(6000);
     await b.convertFlutterSurfaceToImage();
     await shot('k0_ana');
+    st.host = f.host;
     await tap('Kumanda');
     await shot('k1_baglan');
-    await t.enterText(find.byType(TextField).first, f.host);
-    FocusManager.instance.primaryFocus?.unfocus();
-    await wait(800);
     await tap('Bağlan');
     await wait(2000);
     await shot('k2_kilit');
