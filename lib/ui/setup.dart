@@ -15,8 +15,11 @@ class Setup extends StatefulWidget {
 
 class _SetupState extends State<Setup> {
   int step = 0;
-  final wC = TextEditingController(text: '150');
-  final dC = TextEditingController(text: '120');
+  static String _n(double x) => x == x.roundToDouble() ? '${x.round()}' : f1(x);
+  Floor? get _old => st.floor?.approx == false ? st.floor : null;
+  late final wC = TextEditingController(text: _n(_old?.w ?? 150));
+  late final dC = TextEditingController(text: _n(_old?.d ?? 120));
+  final zC = TextEditingController(text: st.markZ > 0 ? _n(st.markZ) : '');
   final realC = TextEditingController(text: '100');
   P? a, b;
   String? msg;
@@ -39,6 +42,9 @@ class _SetupState extends State<Setup> {
     if (w == null || d == null || w < 30 || d < 30) {
       return _say('Genişlik ve derinliği cm olarak girin (en az 30).');
     }
+    final z = zC.text.trim().isEmpty ? 0.0 : _num(zC);
+    if (z == null || z < 0 || z > 60) return _say('Robottaki işaretin yüksekliğini cm olarak girin.');
+    st.markZ = z;
     setState(() => busy = true);
     st.startFloor();
     await Future.delayed(const Duration(seconds: 3));
@@ -46,7 +52,7 @@ class _SetupState extends State<Setup> {
     if (!mounted) return;
     setState(() => busy = false);
     if (e == null) a = b = null; // eski zeminde ölçülen noktalar geçersiz
-    _say(e ?? 'Zemin kuruldu ✓');
+    _say(e ?? (z > 0 ? 'Zemin ve ölçek kuruldu ✓' : 'Zemin kuruldu ✓'));
     if (e == null) setState(() => step = 2);
   }
 
@@ -115,6 +121,11 @@ class _SetupState extends State<Setup> {
                     decoration: const InputDecoration(labelText: 'Derinlik 1–3 (cm)'))),
               ]),
               const SizedBox(height: 8),
+              TextField(controller: zC, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                      labelText: 'Robottaki ID 0 yerden kaç cm yüksekte?',
+                      helperText: 'Bir kez ölçün, hatırlanır. Boşsa 100 cm ölçümü gerekir.')),
+              const SizedBox(height: 8),
               FilledButton(
                 onPressed: busy ? null : _floor,
                 child: Text(busy ? 'Ölçülüyor (3 s)…' : 'İşaretçileri ölç ve kur'),
@@ -154,8 +165,9 @@ class _SetupState extends State<Setup> {
             ]),
           ),
           Step(
-            title: Text('Ölçek kalibrasyonu (${f?.approx == true ? 'önerilir' : 'zorunlu'})'),
+            title: Text('Ölçek kalibrasyonu (${f?.approx == true ? 'önerilir' : f?.cal == true ? 'yapıldı, atlayabilirsiniz' : 'zorunlu'})'),
             content: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (f?.cal == true) const Text('Ölçek hazır. Emin olmak isterseniz aşağıdan 100 cm ile ölçün.\n'),
               const Text('Robot işaretçisi yerden yüksekte olduğu için kamera mesafeyi büyük ölçer. '
                   'Yere metreyle iki nokta işaretleyin (ör. 100 cm). Robotu önce A\'ya koyup kaydedin, '
                   'sonra B\'ye koyup kaydedin.'),

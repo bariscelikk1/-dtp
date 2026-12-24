@@ -178,3 +178,7 @@ kararlarının hiçbiri bu turda değiştirilmedi.
 - Ö testlerinde sürüş eldivenden olmalı; Kumanda hazırlık, deneme ve yedek içindir.
 - 24.12 robot kodu (DengeGPIO_Sadik): robotun kendi ağı `Denge-Sadik` (192.168.4.1) hep açık, ayrıca kayıtlı hotspot'a bağlanır. Eldiven modu (`mode hand`) panelden açılıyor ve kumanda kalp atışı 2,5 s kesilince robot bu moddan çıkıyor; bu yüzden uygulama test ekranında da kalp atışını sürdürür.
 - Robotun kodunda pil (GPIO36) ve dock (GPIO39) pinleri tanımlı ama okunmuyor: `bat`/`chg` hâlâ gelmiyor.
+
+## Kısa kurulum
+- Robottaki ID 0'ın yerden yüksekliği bir kez yazılınca (`St.markZ`) ölçek, kamera yüksekliğinden hesaplanır (`Floor.kFor`); 100 cm adımı isteğe bağlı kaldı. Sayısal deneme (1500 rastgele konum, odak 0,66–0,90): 100 cm'de ortalama 0,3, en çok 1,4 cm hata. Gerçek telefonda doğrulanacak.
+- Robotun ön yönü yeni kurulumda korunur; yeni yerde yalnız köşeler dizilip ölçülür.
