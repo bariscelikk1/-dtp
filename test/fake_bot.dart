@@ -13,6 +13,9 @@ class FakeBot {
   bool armed = false, cal = false, ota = true, dead = false;
   String mode = 'hold', log = 'hazir';
   double v = 0, w = 0;
+  int stage = 0;
+  bool handOn = false;
+  double hv = 0.2, hw = 0.3;
   int liveAt = 0;
   final sw = Stopwatch()..start();
   Timer? tm;
@@ -27,13 +30,21 @@ class FakeBot {
         'pitch': 0.5, 'pitchRef': 0.0, 'distance': 0.12, 'speed': v, 'yaw': 0.0, 'yawRate': w,
         'mode': mode, 'fault': 'none', 'maxSpeed': 0.4, 'maxYawRate': 0.6,
         'samples': 0, 'calibrationSamples': 800, 'sampleAgeMs': 5, 'otaEnabled': ota,
-        'balancePriority': false, 'gains': {'pitchKp': 1.5, 'beta': 0.2}, 'log': log,
+        'balancePriority': false, 'gains': {'pitchKp': 1.5, 'beta': 0.2}, 'log': log, 'gainSave': 0,
+        'handOnline': 1, 'handReady': handOn && armed ? 1 : 0, 'handStage': stage,
+        'handEnabled': handOn ? 1 : 0, 'handF': 25.0, 'handR': 2.0,
+        'handSpeedLimit': hv, 'handYawLimit': hw,
       };
 
   Future<void> start() async {
     srv = await HttpServer.bind('127.0.0.1', 0);
     srv.listen(_on);
     tm = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      // kalp atışı kesildi: robot eldiven modundan çıkar
+      if (owner != null && !act) {
+        owner = null;
+        _cut();
+      }
       if ((v != 0 || w != 0) && now - liveAt > 600) {
         v = w = 0;
         cmds.add('#fren'); // canlı komut kesildi
@@ -43,6 +54,12 @@ class FakeBot {
         x.add(jsonEncode({'type': 'state', 'data': state}));
       }
     });
+  }
+
+  void _cut() {
+    if (mode == 'hand') mode = 'balance';
+    handOn = false;
+    v = w = 0;
   }
 
   Future<void> stop() async {
@@ -109,7 +126,7 @@ class FakeBot {
       contact = now;
     }
     cmds.add(c);
-    if (c == 'stop') v = w = 0;
+    if (c == 'stop') _cut();
     if (c == 'disarm') {
       armed = false;
       v = w = 0;
@@ -117,7 +134,22 @@ class FakeBot {
     if (c == 'arm') armed = cal && !ota;
     if (c == 'ota off') ota = false;
     if (c == 'cal level') cal = true;
-    if (c.startsWith('mode ')) mode = c.substring(5);
+    if (c.startsWith('mode ')) {
+      mode = c.substring(5);
+      handOn = false;
+    }
+    if (mode == 'hand') {
+      if (c == 'hand flat') stage = 1;
+      if (c == 'hand front' && stage == 1) stage = 2;
+      if (c == 'hand right' && stage == 2) stage = 3;
+      if (c == 'hand on' && stage == 3) handOn = true;
+      if (c == 'hand off') handOn = false;
+      if (c.startsWith('hand limits ')) {
+        final a = c.split(' ');
+        hv = double.parse(a[2]);
+        hw = double.parse(a[3]);
+      }
+    }
     if (c.startsWith('drive ') && armed && mode == 'drive') {
       final a = c.split(' ');
       v = double.parse(a[1]);

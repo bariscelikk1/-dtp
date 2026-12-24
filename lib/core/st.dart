@@ -33,7 +33,7 @@ class St extends ChangeNotifier {
   Dock? dock;
   bool camSim = false; // kamera yerine sahte robot hareketi
   final mode = ValueNotifier(ThemeMode.system); // tema
-  String host = 'robot.local'; // robotun son adresi
+  String host = botHosts.first; // robotun son adresi
 
   /// Simülasyonda çizim için sahte kamera (1280x720, eğik bakış).
   static final simFloor = Floor.fromCenters(const {

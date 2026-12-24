@@ -78,6 +78,24 @@ void main() {
     expect(f.armed, isTrue); // düşürmez, dengede kalır
   });
 
+  test('Eldiven: ekrandan çıkınca da çalışır, kapanınca robot çıkar', () async {
+    await ready('hand');
+    for (final c in ['hand flat', 'hand front', 'hand right', 'hand on']) {
+      t.ctl.send(c);
+      await ms(250);
+    }
+    expect(f.handOn, isTrue);
+    t.ctl.view = false; // test ekranına geçildi
+    t.ctl.leave();
+    await ms(4000);
+    expect(f.mode, 'hand');
+    expect(f.handOn, isTrue);
+    expect(f.cmds, isNot(contains('stop')));
+    await t.stop(); // bağlantı bırakıldı
+    await ms(300);
+    expect(f.mode, 'balance');
+  });
+
   test('Veri donarsa sürüş kesilir', () async {
     await ready();
     t.ctl.drive(0.2, 0);

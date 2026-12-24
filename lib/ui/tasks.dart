@@ -161,6 +161,9 @@ class _LiveState extends State<Live> {
             Tag(mvTr(tr.mv), tr.mv == Mv.fall ? false : (tr.mv == Mv.recover ? null : true)),
             Tag('Yön: ${dirTr(tr.dir == Dir.none ? tr.lastDir : tr.dir)}', tr.dir != Dir.none ? true : null),
             if (!st.camSim && st.robotMark == null) const Tag('Robot görülmüyor', false),
+            if (st.bot?.hand == true)
+              Tag(st.bot!.flag('handReady') ? 'Eldiven sürüyor' : 'Eldiven hazır değil',
+                  st.bot!.flag('handReady') ? true : null),
             if (st.phoneMoved) const Tag('Telefon kımıldadı', null),
             if (!st.camSim && f?.approx == true) const Tag('Yaklaşık ölçüm', null),
             if (r?.j.boxOn ?? st.boxSeen)
