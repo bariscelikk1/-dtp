@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/ble/tel.dart';
 import '../main.dart';
 import 'conn.dart';
+import 'drive.dart';
 import 'hist.dart';
 import 'kit.dart';
 import 'o5page.dart';
@@ -59,6 +60,8 @@ class Home extends StatelessWidget {
                 const SizedBox(height: 20),
                 _btn(context, Icons.play_circle_fill, 'Test Başlat',
                     'Görev seç, ön koşulları kontrol et, testi çalıştır', const Tasks(), main: true),
+                _btn(context, Icons.sports_esports, 'Kumanda',
+                    'Robota Wi-Fi ile bağlan, motorları aç, sür, durdur', const Drive()),
                 _btn(context, Icons.my_location, 'Canlı Takip',
                     'Robotu kamerayla izle: konum, yön, mesafe. Test ve bağlantı gerekmez', const Watch()),
                 _btn(context, Icons.bluetooth, 'Robot Bağlantısı',

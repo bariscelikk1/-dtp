@@ -6,9 +6,9 @@ import 'package:permission_handler/permission_handler.dart';
 import '../core/ble/ble_tel.dart';
 import '../core/ble/sim_tel.dart';
 import '../core/ble/tel.dart';
-import '../core/ble/wifi_tel.dart';
 import '../core/judge/judge.dart' show f1;
 import '../main.dart';
+import 'drive.dart' show WifiBox;
 import 'kit.dart';
 
 class ConnPage extends StatefulWidget {
@@ -20,7 +20,6 @@ class ConnPage extends StatefulWidget {
 class _ConnState extends State<ConnPage> {
   Scn scn = Scn.normal;
   String? err;
-  static String host = 'robot.local'; // uygulama açıkken hatırlanır
 
   Future<bool> _perm() async {
     final req = <Permission>[
@@ -91,20 +90,7 @@ class _ConnState extends State<ConnPage> {
                 const SizedBox(height: 16),
                 Text('Gerçek robot (Wi-Fi)', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
-                TextFormField(
-                  initialValue: host,
-                  autocorrect: false,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(labelText: 'Robot adresi (robot.local veya IP)'),
-                  onChanged: (v) => host = v.trim(),
-                ),
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                    onPressed: () {
-                      if (host.isNotEmpty) st.useSrc(WifiTel(host));
-                    },
-                    icon: const Icon(Icons.wifi),
-                    label: const Text('Wi-Fi ile bağlan')),
+                const WifiBox(),
                 const Divider(height: 32),
                 Text('Gerçek robot (Bluetooth)', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
