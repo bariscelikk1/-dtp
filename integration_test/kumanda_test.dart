@@ -84,6 +84,24 @@ void main() {
     expect(f.cmds.last, 'stop');
     await shot('k7_adim');
 
+    await tap('Motorları kapat (robot düşer, tutun)');
+    await tap('Eldiven');
+    for (final x in ['1 Düz el', '2 Ön', '3 Sağ']) {
+      await tap(x);
+    }
+    expect(f.stage, 3);
+    await tap('Motorları aç');
+    await tap('Eldiveni aç');
+    expect(f.handOn, isTrue);
+    await tap('Eldiven sürüyor');
+    await shot('k7b_eldiven');
+    await t.pageBack();
+    await wait(4000); // ana ekranda eldiven açık kalmalı
+    expect(f.handOn, isTrue);
+    await tap('Kumanda');
+    await tap('DUR');
+    expect(f.mode, 'balance');
+
     await tap('Sürüş');
     final h = await t.startGesture(at('up'), pointer: 14);
     await wait(600);
