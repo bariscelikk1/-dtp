@@ -25,6 +25,10 @@ void main() {
     Future<void> tap(String s) async {
       final f = find.text(s);
       if (f.evaluate().isEmpty) {
+        await t.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+        await wait(400);
+      }
+      if (f.evaluate().isEmpty) {
         await t.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).first);
       }
       await t.ensureVisible(f.first);
