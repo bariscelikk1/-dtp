@@ -2,17 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'ctl.dart';
 import 'tel.dart';
 
 /// Robotun Wi-Fi telemetrisi (robot_esp32: /api/session + /ws).
-/// Salt izleyici: motor komutu göndermez. 10 Hz veriyi 1 Hz pakete indirir.
+/// Komutlar [ctl] üzerinden gider (Kumanda ekranı). 10 Hz veriyi 1 Hz pakete indirir.
 class WifiTel implements TelSrc {
   final String host; // 'robot.local' veya IP
   final Duration period, quiet;
   final _raw = StreamController<String>.broadcast();
   final _conn = StreamController<Conn>.broadcast();
   final _http = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+  late final ctl = Ctl(host); // kumanda
   WebSocket? _ws;
+  String? _tok; // robotun verdiği oturum
   Timer? _tm;
   bool _stop = false;
   Map? _last; // son örnek
@@ -43,6 +46,7 @@ class WifiTel implements TelSrc {
       } catch (_) {}
       _ws?.close();
       _ws = null;
+      ctl.lost();
       _last = null;
       _max = 0;
       if (!_stop) await Future.delayed(const Duration(seconds: 1));
@@ -51,11 +55,16 @@ class WifiTel implements TelSrc {
 
   /// Bağlantı kopana (veya [quiet] kadar susana) dek dinler.
   Future<void> _listen() async {
-    final req = await _http.postUrl(Uri.parse('http://$host/api/session'));
-    req.contentLength = 0;
-    final res = await req.close().timeout(const Duration(seconds: 3));
-    final body = await res.transform(utf8.decoder).join();
-    final id = (jsonDecode(body) as Map)['client'] as String;
+    // kısa kopmada aynı oturum sürer; yenisi 'başka biri sürüyor'a takılırdı
+    if (_tok == null) {
+      final req = await _http.postUrl(Uri.parse('http://$host/api/session'));
+      req.contentLength = 0;
+      final res = await req.close().timeout(const Duration(seconds: 3));
+      final body = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 3));
+      _tok = (jsonDecode(body) as Map)['client'] as String;
+      if (_stop) return;
+      ctl.open(_tok!);
+    }
     final ws = await WebSocket.connect('ws://$host/ws',
             compression: CompressionOptions.compressionOff)
         .timeout(const Duration(seconds: 3));
@@ -64,13 +73,17 @@ class WifiTel implements TelSrc {
       return;
     }
     _ws = ws;
-    ws.add(jsonEncode({'type': 'subscribe', 'client': id}));
+    ws.add(jsonEncode({'type': 'subscribe', 'client': _tok}));
     var on = false;
     await for (final m in ws.timeout(quiet)) {
       final j = jsonDecode(m as String);
-      if (j['type'] == 'error') return; // oturum düşmüş: yeniden aç
+      if (j['type'] == 'error') {
+        _tok = null; // oturum düşmüş: yeniden aç
+        return;
+      }
       final d = j['data'];
       if (j['type'] != 'state' || d is! Map || d['pitch'] is! num) continue;
+      ctl.onState(d);
       // kontrol döngüsü donmuşsa eski veriyi taze sayma
       if ((d['sampleAgeMs'] as num? ?? 0) > 500) continue;
       if (!on) {
@@ -116,6 +129,7 @@ class WifiTel implements TelSrc {
   Future<void> stop() async {
     _stop = true;
     _tm?.cancel();
+    await ctl.close();
     _ws?.close();
     _http.close(force: true);
     _conn.add(Conn.off);

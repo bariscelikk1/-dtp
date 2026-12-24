@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Robota yerel Wi-Fi üzerinden bağlanıp eğim bilgisini almak için kullanılır.</string>
+	<string>Robota yerel Wi-Fi üzerinden bağlanıp eğim bilgisini almak ve robotu sürmek için kullanılır.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Robotun hareketini ölçmek ve test videosunu kaydetmek için kamera kullanılır.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>

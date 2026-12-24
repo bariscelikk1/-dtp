@@ -38,7 +38,7 @@ void _ios() {
   if (!f.existsSync()) return;
   var s = f.readAsStringSync();
   const keys = {
-    'NSLocalNetworkUsageDescription': 'Robota yerel Wi-Fi üzerinden bağlanıp eğim bilgisini almak için kullanılır.',
+    'NSLocalNetworkUsageDescription': 'Robota yerel Wi-Fi üzerinden bağlanıp eğim bilgisini almak ve robotu sürmek için kullanılır.',
     'NSCameraUsageDescription': 'Robotun hareketini ölçmek ve test videosunu kaydetmek için kamera kullanılır.',
     'NSBluetoothAlwaysUsageDescription': 'Robottan şarj ve eğim bilgisini almak için Bluetooth kullanılır.',
     'NSMicrophoneUsageDescription': 'Ses kaydedilmez; yalnızca video kaydı için sistem bu izni isteyebilir.',

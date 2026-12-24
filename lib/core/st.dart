@@ -6,8 +6,10 @@ import 'dart:math';
 import 'package:flutter/material.dart' show ChangeNotifier, ThemeMode, ValueNotifier;
 import 'package:path_provider/path_provider.dart';
 
+import 'ble/ctl.dart';
 import 'ble/sim_tel.dart';
 import 'ble/tel.dart';
+import 'ble/wifi_tel.dart';
 import 'cam/cam.dart';
 import 'cam/det.dart';
 import 'cfg.dart';
@@ -31,6 +33,7 @@ class St extends ChangeNotifier {
   Dock? dock;
   bool camSim = false; // kamera yerine sahte robot hareketi
   final mode = ValueNotifier(ThemeMode.system); // tema
+  String host = 'robot.local'; // robotun son adresi
 
   /// Simülasyonda çizim için sahte kamera (1280x720, eğik bakış).
   static final simFloor = Floor.fromCenters(const {
@@ -167,6 +170,19 @@ class St extends ChangeNotifier {
   }
 
   Future<void> useSrc(TelSrc s) async => busy ? s.stop() : hub.use(s);
+
+  /// Robotun kumandası; yalnız Wi-Fi bağlantısında var.
+  Ctl? get bot {
+    final s = hub.src;
+    return s is WifiTel ? s.ctl : null;
+  }
+
+  Future<void> wifi(String h) async {
+    if (h.isEmpty || busy) return;
+    host = h;
+    _saveSetup();
+    await hub.use(WifiTel(h));
+  }
 
   bool get simOn => hub.sim && camSim;
 
@@ -409,6 +425,7 @@ class St extends ChangeNotifier {
       'floor': floor?.toJson(),
       'dock': dock?.toJson(),
       'tema': mode.value.name,
+      'host': host,
     }));
   }
 
@@ -419,6 +436,7 @@ class St extends ChangeNotifier {
       final j = jsonDecode(await f.readAsString());
       if (j['floor'] != null) floor = Floor.fromJson(j['floor']);
       if (j['dock'] != null) dock = Dock.fromJson(j['dock']);
+      if (j['host'] is String) host = j['host'];
       mode.value = ThemeMode.values.asNameMap()[j['tema']] ?? ThemeMode.system;
     } catch (_) {}
   }
