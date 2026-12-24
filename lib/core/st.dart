@@ -33,6 +33,7 @@ class St extends ChangeNotifier {
   Dock? dock;
   bool camSim = false; // kamera yerine sahte robot hareketi
   final mode = ValueNotifier(ThemeMode.system); // tema
+  double markZ = 0; // ID 0'ın yerden yüksekliği (cm); 0 = bilinmiyor
   String host = botHosts.first; // robotun son adresi
 
   /// Simülasyonda çizim için sahte kamera (1280x720, eğik bakış).
@@ -308,6 +309,15 @@ class St extends ChangeNotifier {
       return 'İşaretçi yerleşimi ters: 1 ve 2 arka kenarda, 2 numara 1\'in sağında, '
           '3 numara 1\'in önünde olmalı.';
     }
+    f.front = floor?.front ?? 0; // işaretçi robotta aynı duruyor
+    if (markZ > 0) {
+      final k = f.kFor(markZ, fw, fh, cfg.foc);
+      if (!(k > 0.6 && k < 1)) {
+        return 'Robottaki işaretin yüksekliği ya da köşe ölçüleri yanlış görünüyor.';
+      }
+      f.k = k;
+      f.cal = true;
+    }
     _setFloor(f);
     return null;
   }
@@ -426,6 +436,7 @@ class St extends ChangeNotifier {
       'dock': dock?.toJson(),
       'tema': mode.value.name,
       'host': host,
+      'markZ': markZ,
     }));
   }
 
@@ -437,6 +448,7 @@ class St extends ChangeNotifier {
       if (j['floor'] != null) floor = Floor.fromJson(j['floor']);
       if (j['dock'] != null) dock = Dock.fromJson(j['dock']);
       if (j['host'] is String) host = j['host'];
+      markZ = (j['markZ'] as num?)?.toDouble() ?? 0;
       mode.value = ThemeMode.values.asNameMap()[j['tema']] ?? ThemeMode.system;
     } catch (_) {}
   }

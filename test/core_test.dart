@@ -127,6 +127,8 @@ void main() {
         ..k = 1 - zr / ht;
       final cam = f.camera(fw, fh, 0.75);
       expect(cam.$2, closeTo(ht, 1));
+      expect(f.kFor(zr, fw, fh, 0.75), closeTo(1 - zr / ht, 0.002));
+      expect(f.kFor(zr, fw, fh, 0.68), closeTo(1 - zr / ht, 0.015)); // odak farklı telefon
       P off(P r, double yaw, double dh) {
         final a = yaw * pi / 180;
         final b = r + P(cos(a), sin(a)) * -9;

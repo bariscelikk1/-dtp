@@ -181,6 +181,10 @@ class Floor {
     return (P(-dot(r1, o), -dot(r2, o)), dot(r3, o).abs());
   }
 
+  /// Yerden [z] cm yüksekteki işaretçinin ölçek katsayısı: 1 - z / kamera
+  /// yüksekliği. 100 cm'lik yürütme adımının yerini tutar (hata ~0,3 cm/m).
+  double kFor(double z, double fw, double fh, double foc) => 1 - z / camera(fw, fh, foc).$2;
+
   /// Kutu işaretçisinin robota göre yeri (robot çerçevesinde, cm). Kutu robot
   /// işaretçisinden [dh] cm yüksekteyse kameradan bakışta kayar; düzeltilir.
   P box(P px, P robotPx, double yaw, double dh, (P, double) cam) {
