@@ -119,8 +119,9 @@ class WifiTel implements TelSrc {
       'tmax': max,
       'mode': mode,
       'seq': seq,
-      // robot bu alanları henüz göndermiyor; eklenince kendiliğinden görünür
+      // pil ve şarj kablosu bağlı değilse robot bunları göndermez
       if (d['bat'] is num) 'bat': d['bat'],
+      if (d['batV'] is num) 'v': d['batV'],
       if (d['chg'] is bool) 'chg': d['chg'],
     };
   }
