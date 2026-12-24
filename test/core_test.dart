@@ -188,6 +188,9 @@ void main() {
       expect(m({'armed': true, 'fault': 'none'}), 'balance');
       expect(m({'armed': true, 'balancePriority': true}), 'recover');
       expect(m({'armed': true, 'fault': 'x'}), 'fault');
+      final p = WifiTel.pack({'pitch': 1, 'bat': 72, 'batV': 11.7, 'chg': true}, 1, 1);
+      expect([p['bat'], p['v'], p['chg']], [72, 11.7, true]);
+      expect(WifiTel.pack({'pitch': 1}, 1, 1).containsKey('chg'), isFalse);
     });
     test('tmax yoksa |tilt|', () {
       expect(Tel.parse('{"bat":5,"chg":false,"tilt":-4,"seq":1}', 0)!.tmax, 4);
