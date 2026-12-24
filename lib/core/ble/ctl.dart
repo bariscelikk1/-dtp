@@ -60,6 +60,12 @@ class Ctl extends ChangeNotifier {
   String? get fault => s?['fault'] is String && s!['fault'] != 'none' ? s!['fault'] as String : null;
   bool get moving => _go != null;
   bool get hand => mode == 'hand'; // eldiven modu
+  bool docking = false; // robot istasyona kendi yanaşıyor (mod 'drive' görünür)
+  String dockTxt = '';
+  String _last = ''; // kabul edilen son komut
+  /// Robot telefondan sürülmüyor: eldiven ya da robotun kendi yaptığı iş
+  /// (istasyona yanaşma gibi, adını bilmediğimiz yeni modlar). Kesilmemeli.
+  bool get auto => docking || !const {'', 'hold', 'balance', 'glove', 'drive'}.contains(mode);
   bool flag(String k) => s?[k] == true || s?[k] == 1;
   bool get ready => fresh && armed && !ota;
   double val(String k, [double d = 0]) => (s?[k] as num?)?.toDouble() ?? d;
@@ -74,12 +80,67 @@ class Ctl extends ChangeNotifier {
     final was = s;
     s = d;
     _at = clock.ms();
-    if (d['log'] is String) log = d['log'];
+    if (d['log'] is String) {
+      _dockLog(tail(log, d['log']));
+      log = d['log'];
+    }
+    if (was == null) {
+      if (d['mode'] != 'drive' || d['armed'] != true) docking = false; // eski günlük satırı
+    } else {
+      // eldivenden sürüşe biz geçirmedik: robot yanaşmaya kendi başladı
+      if (was['mode'] == 'hand' && d['mode'] == 'drive' && _last != 'mode drive') docking = true;
+      if (was['mode'] == 'drive' && d['mode'] != 'drive' || was['armed'] == true && d['armed'] != true) {
+        docking = false;
+      }
+    }
     // mod değişti ya da motorlar kapandı: basılı tuş yeni modda sürmesin
     if (was != null && (was['mode'] != d['mode'] || (was['armed'] == true && d['armed'] != true))) {
       _go = null;
     }
     notifyListeners();
+  }
+
+  /// Günlüğün yeni eklenen kısmı (robot eski satırları baştan siler).
+  static String tail(String old, String now) {
+    if (old.isEmpty || now.startsWith(old)) return now.substring(old.length);
+    final k = old.length > 60 ? old.substring(old.length - 60) : old;
+    final i = now.lastIndexOf(k);
+    return i < 0 ? now : now.substring(i + k.length);
+  }
+
+  static const _dockTr = {
+    'istasyonu ariyor': 'İstasyonu arıyor',
+    'konumuna bakiyor': 'Konumuna bakıyor',
+    'yana donuyor': 'Hizalanıyor',
+    'yana gidiyor': 'Hizalanıyor',
+    'geri donuyor': 'Hizalanıyor',
+    'yaklasiyor': 'İstasyona yaklaşıyor',
+    'geri cekiliyor': 'Geri çekilip yeniden deniyor',
+    'yanasti': 'İstasyona oturdu',
+    'basarisiz': 'Yanaşma başarısız',
+  };
+
+  /// Yanaşma durumu robotun verisinde yok, yalnız günlükte yazıyor.
+  void _dockLog(String t) {
+    for (final l in t.split('\n')) {
+      final x = RegExp(r'Yanasma: ([a-z ]+)').firstMatch(l)?.group(1)?.trim();
+      if (x != null) {
+        docking = !const {'bos', 'basarisiz', 'yanasti'}.contains(x);
+        dockTxt = _dockTr[x] ?? '';
+      } else if (l.contains('Yanasma basladi')) {
+        docking = true;
+        dockTxt = 'Yanaşma başladı';
+      } else if (l.contains('Yuvaya oturdu')) {
+        docking = false;
+        dockTxt = 'İstasyona oturdu, motorlar kapandı';
+      } else if (l.contains('Yanasma reddedildi')) {
+        docking = false;
+        dockTxt = 'Başlamadı: oturma kontağı zaten kapalı (G23)';
+      } else if (l.contains('Yanasma birakildi') || l.contains('Yanasma icin once arm')) {
+        docking = false;
+        dockTxt = '';
+      }
+    }
   }
 
   void lost() {
@@ -125,7 +186,7 @@ class Ctl extends ChangeNotifier {
   /// Eldiven modunda durdurma: robot kalp atışı kesilince (2,5 s) eldivenden
   /// çıkıyor; test ekranındayken de bağ sürmeli.
   void leave() {
-    if (hand) {
+    if (auto) {
       _q.clear();
       return;
     }
@@ -138,6 +199,7 @@ class Ctl extends ChangeNotifier {
   Future<void> _urgent(String c) async {
     _go = null;
     _q.clear();
+    docking = false;
     // cevap gelmezse iki kez daha dene; aynı numara robotta tek kez işlenir
     final tok = _tok, id = tok == null ? null : (_stopId = ++_id);
     own = false;
@@ -163,7 +225,7 @@ class Ctl extends ChangeNotifier {
   Future<void> _tick() async {
     if (_busy || _dead) return;
     if (_go != null && !(ready && mode == 'drive')) _go = null; // bağlantı dondu
-    if (own && !view && !hand) return leave(); // geç gelen cevap kumandayı bizde bırakmasın
+    if (own && !view && !auto) return leave(); // geç gelen cevap kumandayı bizde bırakmasın
     final tok = _tok, now = clock.ms();
     if (tok == null) return;
     String? c;
@@ -188,6 +250,12 @@ class Ctl extends ChangeNotifier {
         final r = await _post('command', {'client': tok, 'id': '$id', 'cmd': c!});
         if (id > _stopId) {
           own = r['control'] == true;
+          if (c == 'dock on') {
+            docking = true;
+          } else if (c.startsWith('drive ') || c.startsWith('mode ')) {
+            docking = false; // robot da yanaşmayı bırakır
+          }
+          _last = c;
           if (!c.startsWith('drive ')) msg = '';
         }
       }

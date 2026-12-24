@@ -167,6 +167,15 @@ class _DriveState extends State<Drive> with WidgetsBindingObserver {
         }),
       ],
       if (b.hand) _glove(b),
+      if (b.armed) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: b.docking ? () => b.send('dock off') : b.ready ? () => b.send('dock on') : null,
+          icon: const Icon(Icons.ev_station),
+          label: Text(b.docking ? 'Yanaşmayı bırak' : 'İstasyona yanaş'),
+        ),
+      ],
+      if (b.dockTxt.isNotEmpty) Text(b.dockTxt),
       const SizedBox(height: 8),
       _more(context, b),
     ];
@@ -238,6 +247,8 @@ class _DriveState extends State<Drive> with WidgetsBindingObserver {
             _small('Kalibre et', free && !b.ota ? () => b.send('cal level') : null),
             _small('Yalnız gyro', free && !b.ota ? () => b.send('cal gyro') : null),
             _small('Hatayı sil', free ? () => b.send('clear') : null),
+            _small('IR testi (konsola yazar)', () => b.send('ir on')),
+            _small('IR testini kapat', () => b.send('ir off')),
             _small(b.ota ? 'Kod yüklemeyi kapat' : 'Kod yüklemeyi aç',
                 free ? () => b.send(b.ota ? 'ota off' : 'ota on') : null),
           ]),

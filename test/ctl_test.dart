@@ -96,6 +96,57 @@ void main() {
     expect(f.mode, 'balance');
   });
 
+  test('Test sırasında robot yanaşma moduna geçerse uygulama kesmez', () async {
+    await ready('hand');
+    t.ctl.view = false; // test ekranı
+    t.ctl.leave();
+    await ms(300);
+    f.mode = 'dock'; // robot kendi yanaşıyor
+    await ms(3500);
+    expect(f.cmds, isNot(contains('stop')));
+    expect(f.act, isTrue); // kalp atışı sürüyor
+    f.mode = 'hold'; // bitti: kumanda bırakılır
+    await ms(500);
+    expect(f.owner, isNull);
+  });
+
+  test('Eldivenden otomatik yanaşma: test ekranı kesmez, oturunca biter', () async {
+    await ready('hand');
+    t.ctl.view = false;
+    f.dockOn(); // robot IR görüp kendi başladı
+    await ms(3500);
+    expect(f.cmds, isNot(contains('stop')));
+    expect(f.dock, isTrue);
+    expect(f.act, isTrue);
+    expect(t.ctl.docking, isTrue);
+    expect(t.ctl.dockTxt, 'İstasyonu arıyor');
+    f.docked('oturdu');
+    await ms(500);
+    expect(t.ctl.docking, isFalse);
+    expect(t.ctl.dockTxt, contains('oturdu'));
+  });
+
+  test('Kumandadan yanaşma: ekrandan çıkınca sürer, DUR keser', () async {
+    await ready('hold');
+    t.ctl.send('dock on');
+    await ms(400);
+    t.ctl.view = false;
+    t.ctl.leave();
+    await ms(3200);
+    expect(f.dock, isTrue);
+    t.ctl.stop();
+    await ms(300);
+    expect(f.dock, isFalse);
+    expect(t.ctl.docking, isFalse);
+  });
+
+  test('Günlüğün yeni kısmı', () {
+    expect(Ctl.tail('ab', 'abcd'), 'cd');
+    expect(Ctl.tail('', 'x'), 'x');
+    final a = List.generate(40, (i) => 'satır $i').join('\n');
+    expect(Ctl.tail(a, '${a.substring(90)}YENİ'), 'YENİ');
+  });
+
   test('Veri donarsa sürüş kesilir', () async {
     await ready();
     t.ctl.drive(0.2, 0);

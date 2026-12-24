@@ -182,3 +182,5 @@ kararlarının hiçbiri bu turda değiştirilmedi.
 ## Kısa kurulum
 - Robottaki ID 0'ın yerden yüksekliği bir kez yazılınca (`St.markZ`) ölçek, kamera yüksekliğinden hesaplanır (`Floor.kFor`); 100 cm adımı isteğe bağlı kaldı. Sayısal deneme (1500 rastgele konum, odak 0,66–0,90): 100 cm'de ortalama 0,3, en çok 1,4 cm hata. Gerçek telefonda doğrulanacak.
 - Robotun ön yönü yeni kurulumda korunur; yeni yerde yalnız köşeler dizilip ölçülür.
+- 0.3.1: robot test sırasında bilinmeyen bir moda (ör. yanaşma) geçerse uygulama `stop` göndermez, kalp atışını sürdürür.
+- Yanaşma kodu (DengeGPIO_Sadik_Yanasma): `dock on` ile başlar, mod `drive` görünür, durum yalnız konsol günlüğünde. `Ctl.docking` bunu günlükten ve eldiven→sürüş geçişinden anlar; uygulama yanaşmayı kesmez. Oturma kontağı G23'e taşındı, şarj sinyali G39'da kaldı (`Pil.h`).

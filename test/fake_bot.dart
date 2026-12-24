@@ -56,6 +56,23 @@ class FakeBot {
     });
   }
 
+  bool dock = false;
+  void dockOn() {
+    mode = 'drive';
+    handOn = false;
+    dock = true;
+    log += '\nYanasma basladi. Birakmak icin stop veya dock off.\nYanasma: istasyonu ariyor (deneme 0)\n';
+  }
+
+  void docked(String x) {
+    if (!dock) return;
+    dock = false;
+    if (x == 'oturdu') {
+      armed = false;
+      log += 'Yanasma: yanasti (deneme 0)\nYuvaya oturdu, motorlar kapali. Sarj isigini kontrol et.\n';
+    }
+  }
+
   void _cut() {
     if (mode == 'hand') mode = 'balance';
     handOn = false;
@@ -108,7 +125,7 @@ class FakeBot {
     final c = f['cmd']!, id = int.tryParse(f['id'] ?? '') ?? 0;
     final em = c == 'stop' || c == 'disarm';
     final leased = c == 'arm' || c.startsWith('mode ') || c.startsWith('drive ') ||
-        const ['forward', 'backward', 'left', 'right'].contains(c);
+        const ['forward', 'backward', 'left', 'right', 'dock on'].contains(c);
     if (!em && (id == 0 || t.length != 16)) return out(400, {'error': 'client_and_id_required'});
     if (slow > 0 && c.startsWith('drive ')) await Future.delayed(Duration(milliseconds: slow));
     if (!em && !ids.containsKey(t)) return out(410, {'error': 'session_expired'});
@@ -126,6 +143,8 @@ class FakeBot {
       contact = now;
     }
     cmds.add(c);
+    if (c == 'stop' && mode == 'drive') docked('bos');
+    if (c == 'dock on') dockOn();
     if (c == 'stop') _cut();
     if (c == 'disarm') {
       armed = false;
